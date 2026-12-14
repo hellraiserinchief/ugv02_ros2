@@ -103,4 +103,10 @@ RUN echo "source /opt/ros/humble/install/setup.bash" >> /root/.bashrc && \
     echo "export ROS_DOMAIN_ID=42" >> /root/.bashrc && \
     echo "export CYCLONEDDS_URI=file:///ros2_ws/cyclonedds.xml" >> /root/.bashrc
 
+# 7. Audio CLI tools for ReSpeaker/speaker verification (arecord/aplay, sox)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      alsa-utils \
+      sox \
+    && rm -rf /var/lib/apt/lists/*
+
 CMD ["/bin/bash"]
