@@ -3,7 +3,7 @@
   <Domain id="any">
     <General>
       <Interfaces>
-        <!-- Replace wlp3s0 with your workstation Wi-Fi interface from `ip -br a` -->
+        <!-- Replace wlp4s0 with your workstation Wi-Fi interface from `ip -br a` -->
         <NetworkInterface name="wlp4s0" priority="default" multicast="default" />
       </Interfaces>
       <AllowMulticast>default</AllowMulticast>
