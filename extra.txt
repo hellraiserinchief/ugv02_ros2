@@ -1,0 +1,63 @@
+Assuming you already have the Jetson TX2 Dev Kit (with its stock power brick and built-in OV5693 camera), RPLidar, ReSpeaker Mic Array v2.0, Waveshare UGV02, 3× 18650 cells, and 3S/4S LiFePO4 pack + charger, here is the complete Bill of Materials (BOM) for the remaining parts needed to finish the build:
+
+1. Power, Wiring & Safety
+Waveshare USB-HUB-4U (4-Port Industrial USB 2.0 Hub) — Includes USB-A to USB-B cable; order the variant without the wall adapter since you will power it from your battery.
+
+5V / 3A (or 5A) DC-DC Step-Down Buck Converter Module (e.g., MP1584EN, LM2596S, or XL4015) — Steps your LiFePO4 battery voltage down to a clean 5.0V to feed the USB-HUB-4U power input.
+
+Male DC Barrel Plugs (Screw-Terminal Type):
+
+1× 5.5 mm × 2.5 mm center-positive plug — Connects your LiFePO4 battery rail to the Jetson TX2 Dev Kit's DC input jack.
+
+1× 5.5 mm × 2.1 mm center-positive plug — Connects your 5V buck converter output to the Waveshare USB-HUB-4U power port.
+
+Electrolytic Buffer Capacitor (1000 µF or 2200 µF, 25V, radial) — Wired across + and GND right before the TX2's 5.5 × 2.5 mm barrel plug to absorb GPU/Lidar inrush dips.
+
+Inline Fuse Holder + 5A Automotive Blade (or Glass) Fuse — Protects the main LiFePO4 positive lead right out of the battery pack.
+
+22 mm Latching Mushroom Emergency Stop (E-Stop) Switch (1NC + 1NO contact block) — Cuts main power cleanly in an emergency.
+
+Silicone Stranded Wire & Connectors:
+
+18 AWG Red & Black Silicone Wire (~2 meters each) — For LiFePO4 main power, buck converter feed, and the common ground jumper between the LiFePO4 negative rail and UGV02 driver board GND.
+
+XT60 (or XT30) Male/Female Pigtail Pairs — Quick-disconnect plugs so you can remove the LiFePO4 battery pack for external charging without unscrewing terminals.
+
+Heat-Shrink Tubing Assortment (2 mm to 10 mm).
+
+2. Storage, Audio & Display Peripherals
+2.5-inch SATA III SSD (250 GB or 500 GB, e.g., Samsung 870 EVO or Crucial MX500) — Holds Docker images, ROS 2 bags, and RTAB-Map databases off the 32GB eMMC.
+
+22-Pin SATA Data + Power Extension Cable (Female-to-Female, ~15–20 cm) — Connects the 2.5" SSD directly to the Jetson TX2 carrier board's native SATA port.
+
+0.96" or 1.3" I2C OLED Display Module (3.3V compatible, SSD1306 or SH1106, 0x3C) — Optional if you want a dedicated TX2 readout (voltage, IP, ROS status) on /dev/i2c-1 in addition to the UGV02's built-in front OLED.
+
+Compact 3.5 mm Speaker (USB-powered or internal rechargeable mini speaker, e.g., Hamburger/pill speaker) — Plugs into the ReSpeaker v2.0's 3.5 mm audio jack so hardware Acoustic Echo Cancellation (AEC) works.
+
+Short 3.5 mm TRS Male-to-Male Audio Patch Cable (~15–30 cm) + Short 0.2 m–0.3 m USB Cables (Micro-USB / USB-C depending on your ReSpeaker/RPLidar/ESP32 ports) to prevent cable clutter on the upper deck.
+
+3. Mechanical Hardware (2020 Frame & Mounting)
+2020 Silver/Black Aluminum Extrusion Profiles (T-slot / V-slot):
+
+4× vertical pillars (80 mm–100 mm length, tapped M5 on ends if desired) — Clears the TX2 heatsink/fan and 2.5" SSD underneath.
+
+2× longitudinal top rails (240 mm–260 mm length) + 2× crossbars (200 mm–220 mm length).
+
+Extrusion Fasteners & Brackets:
+
+10× 2020 Cast Aluminum Corner L-Brackets (with M5 T-nuts & M5×8 mm screws) — Assembles the upper 2020 frame and anchors it to your 1010-to-2020 3D-printed transition brackets.
+
+M3 & M4 T-Slot Hammer/Drop-in Nuts + M3/M4 Socket Head Cap Screws (6 mm, 8 mm, 10 mm, 12 mm) — For mounting the USB-HUB-4U, E-stop housing, RPLidar, and plates onto the 1010 and 2020 rails.
+
+M2.5 / M3 Brass or Nylon Standoff Assortment Kit (5 mm–20 mm) — Isolates the Jetson TX2 carrier board, buck converter, and ReSpeaker v2.0 PCB from the mounting plates.
+
+4× 2020 Plastic End Caps — Covers sharp cut extrusion ends.
+
+Heavy-Duty Hook-and-Loop (Velcro) Cinch Straps + Zip-Tie Adhesive Mounts — Secures the LiFePO4 battery pack and routes cables cleanly along the 2020 channels.
+
+4. Wiring Jumpers & Bench Tools (If Not Already in Your Kit)
+20 cm Female-to-Female Dupont Jumper Wires — Connects J21 Pins 1, 3, 5, 6 to the 3.3V I2C OLED display.
+
+500 mL PETG or ASA Filament (Black/Dark Gray) — For printing the 1010-to-2020 adapter feet, OV5693 front camera mount, RPLidar riser, and E-stop bezel (PETG/ASA handles TX2 + motor heat better than PLA).
+
+(Note: Since the Jetson TX2 Dev Kit includes two onboard INA3221 monitors that already measure the main barrel-jack voltage via Linux sysfs, you can skip buying an external INA219 breakout unless you specifically want total current/coulomb counting across the hub and SSD.)
