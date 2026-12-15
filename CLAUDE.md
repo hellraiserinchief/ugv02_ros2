@@ -14,7 +14,7 @@ Three compute tiers talk over Wi-Fi using CycloneDDS (`RMW_IMPLEMENTATION=rmw_cy
 ## Repository layout and current state
 
 - `ugv02/`: TX2 container assets: `Dockerfile`, `run_rover.sh`, `cyclonedds.xml`, and `extra.txt` (the hardware BOM, not code).
-- `src/`: host-mounted custom ROS packages. It is **currently empty**. The planned package is `ugv02_bringup`, with the `ugv02_driver` serial bridge, the `ugv02_audio` ReSpeaker node, `urdf/ugv02.urdf.xacro`, and `hardware/slam/navigation.launch.py`. The topic and frame contracts for these are in `PROJECT_PLAN.md` §2.2.
+- `src/ugv02_bringup/` (ament_python; `src/` is mounted at `/ros2_ws/src/custom_pkgs`): ROS-free logic lives in `protocol.py` (ESP32 JSON protocol and odometry) and `ina219.py` (raw i2c-dev, no smbus). The rclpy nodes are thin wrappers: `driver_node.py` (`ugv02_driver`) and `power_node.py` (`ugv02_power`). `fake_esp32.py` is a pty simulator for bench tests. Unit tests in `test/` cover only the ROS-free modules. The driver must not publish TF; the EKF will own `odom→base_footprint`. Code must stay **Python 3.6** compatible (container). Planned next: URDF, `hardware.launch.py`, EKF, SLAM, Nav2 and `ugv02_audio` (see the roadmap in README).
 - `workstation/`: off-board operator container (x86 desktop, **podman**, not docker). It holds a `Dockerfile` (based on `osrf/ros:humble-desktop` with apt `ros-humble-*` packages, unlike the TX2), `run_rviz.sh`, its own `cyclonedds.xml`, and the RViz config `ugv02.rviz` (fixed frame `map`, with `/scan`, `/map`, `/odometry/filtered`, TF and the Nav2 panel).
 
 ## Platform constraints (important)
@@ -45,7 +45,7 @@ colcon build --symlink-install --packages-select ugv02_bringup \
 source install/setup.bash
 ```
 
-Tests: the image builds with `-DBUILD_TESTING=OFF`, and no tests exist yet. For a single package use `colcon test --packages-select <pkg> && colcon test-result --verbose`.
+Tests (no hardware needed): `colcon test --packages-select ugv02_bringup && colcon test-result --verbose`. To run a single test, use `python3 -m pytest src/custom_pkgs/ugv02_bringup/test/test_protocol.py -k odometry` from `/ros2_ws` (source `install/setup.bash` first). For an end-to-end check without the ESP32, run `ros2 run ugv02_bringup fake_esp32 --link /tmp/fake_esp32` and launch `driver.launch.py port:=/tmp/fake_esp32` (README step 2). Running the container builds as root, which leaves root-owned `__pycache__` and `.pytest_cache` folders in `src/`; they are gitignored. In this image, `ros2 run` on Python 3.6 hides a node's real error behind `signal.valid_signals` AttributeError, so debug with launch files or the installed executable directly. Installed `config/*.yaml` files are copies, so rebuild after editing them.
 
 Workstation (on the operator PC, not the TX2). `run_rviz.sh` mounts `$HOME/code/ros2/ugv02_workstation` at `/workstation`, so the repo's `workstation/` folder has to be at that path or the script edited:
 ```bash

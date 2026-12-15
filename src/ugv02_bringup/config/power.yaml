@@ -1,0 +1,9 @@
+ugv02_power:
+  ros__parameters:
+    i2c_bus: 1                  # TX2 dev kit J21 pins 3 (SDA) / 5 (SCL); check with i2cdetect -y -r 1
+                                # (not bus 0: the kernel ina3221x driver owns 0x40-0x43 there)
+    address: 64                 # 0x40 (A0=A1=GND); 0x41/0x44/0x45 with address jumpers
+    shunt_ohms: 0.1             # R100 on common INA219 modules
+    rate: 2.0                   # Hz
+    low_voltage_warn: 12.0      # V; 4S LiFePO4 ~12.0 V nearly empty (use ~9.0 for 3S)
+    frame_id: base_link

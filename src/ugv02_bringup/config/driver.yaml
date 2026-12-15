@@ -1,0 +1,15 @@
+ugv02_driver:
+  ros__parameters:
+    port: /dev/ttyUSB0          # later: /dev/ugv_esp32 udev symlink
+    baud: 115200
+    cmd_mode: ros               # ros = T:13 {X,Z} (firmware kinematics); wheel = T:1 {L,R}
+    track_width: 0.20           # m, effective skid-steer track; calibrate by spinning 360 deg
+    max_linear: 0.4             # m/s (UGV02 rated 0.05-0.41 m/s loaded)
+    max_angular: 2.0            # rad/s
+    cmd_timeout: 0.5            # s without /cmd_vel before sending a stop
+    feedback_interval_ms: 50    # T:142; ~20 Hz feedback
+    odom_frame: odom
+    base_frame: base_footprint
+    imu_frame: imu_link
+    reconnect_period: 1.0
+    feedback_timeout: 1.0       # s without T:1001 before re-sending startup commands
