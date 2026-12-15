@@ -54,7 +54,11 @@ class Ina219(object):
                 os.close(fd)
                 raise
             self._dev = io.FileIO(fd, 'r+b', closefd=True)
-        self.write_register(REG_CONFIG, CONFIG_32V_320MV)
+        try:
+            self.write_register(REG_CONFIG, CONFIG_32V_320MV)
+        except (OSError, IOError):
+            self.close()
+            raise
         return self
 
     def close(self):

@@ -1,9 +1,19 @@
 ugv02_power:
   ros__parameters:
+    rate: 1.0                   # Hz, for /tx2/battery, /tx2/power_in and /diagnostics
+
+    # Built-in TX2 monitors (always on; need the privileged container)
+    low_voltage_warn: 12.0      # V on the supply (external INA219, else VDD_IN);
+                                # 4S LiFePO4 ~12.0 V nearly empty (use ~9.0 for 3S)
+    temp_warn: 80.0             # C, hottest thermal zone -> WARN
+    temp_error: 90.0            # C -> ERROR (TX2 throttles in the mid 90s)
+    thermal_ignore: [PMIC-Die, thermal-fan-est]   # fixed / estimated zones
+
+    # Optional external INA219 between the battery and the TX2.
+    # Probed once at startup; if it is not on the bus it is skipped.
+    ina219: true
     i2c_bus: 1                  # TX2 dev kit J21 pins 3 (SDA) / 5 (SCL); check with i2cdetect -y -r 1
                                 # (not bus 0: the kernel ina3221x driver owns 0x40-0x43 there)
     address: 64                 # 0x40 (A0=A1=GND); 0x41/0x44/0x45 with address jumpers
     shunt_ohms: 0.1             # R100 on common INA219 modules
-    rate: 2.0                   # Hz
-    low_voltage_warn: 12.0      # V; 4S LiFePO4 ~12.0 V nearly empty (use ~9.0 for 3S)
     frame_id: base_link

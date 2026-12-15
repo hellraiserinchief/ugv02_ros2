@@ -3,8 +3,9 @@
   <Domain id="any">
     <General>
       <Interfaces>
-        <!-- Replace wlp4s0 with your workstation Wi-Fi interface from `ip -br a` -->
-        <NetworkInterface name="wlp4s0" priority="default" multicast="default" />
+        <!-- Interface that owns the IP the TX2 peers with (ugv02/cyclonedds.xml):
+             enp7s0 = wired, 192.168.1.10. Check with `ip -br -4 a`. -->
+        <NetworkInterface name="enp7s0" priority="default" multicast="default" />
       </Interfaces>
       <AllowMulticast>default</AllowMulticast>
       <MaxMessageSize>65500B</MaxMessageSize>

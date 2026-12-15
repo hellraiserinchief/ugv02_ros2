@@ -11,8 +11,8 @@
     <Discovery>
       <Peers>
         <Peer address="127.0.0.1"/>
-        <!-- Replace with your Main Workstation Wi-Fi IP -->
-        <Peer address="192.168.1.110"/>
+        <!-- Workstation IP (its wired NIC enp7s0) -->
+        <Peer address="192.168.1.10"/>
       </Peers>
     </Discovery>
     <Internal>

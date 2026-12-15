@@ -16,12 +16,18 @@ The full design is in [PROJECT_PLAN.md](PROJECT_PLAN.md): architecture, topics, 
 
 ```bash
 docker build -t ugv02_humble:v1.0 ugv02/   # long: builds the ROS workspace from source
-./ugv02/run_rover.sh                       # host network, privileged, /dev passed through
+./ugv02/run_rover.sh                       # shell in the container (host network, privileged, /dev)
+./ugv02/run_rover.sh ros2 launch ugv02_bringup rover.launch.py            # real ESP32
+./ugv02/run_rover.sh ros2 launch ugv02_bringup rover.launch.py sim:=true  # simulated ESP32
+docker exec -it ugv02_ros2 bash            # second shell into the running container
+docker stop ugv02_ros2                     # clean stop (sends SIGINT, like Ctrl-C)
 ```
+
+On every start `run_rover.sh` builds `ugv02_bringup` from `src/` (about 10 s), then runs the given command, or a shell if none. `rover.launch.py` starts the ESP32 driver and the TX2 power/thermal monitor. Its arguments are `sim:=true` (simulated ESP32), `port:=/dev/ttyUSB0` and `power:=false`.
 
 `run_rover.sh` uses absolute paths under `/mnt/ssd/ugv02_ros2`, so clone the repo there on the TX2. If `src/` doesn't exist yet, Docker creates it as root.
 
-Inside the container the ROS and DDS environment is set up from `~/.bashrc`. `src/` is mounted at `/ros2_ws/src/custom_pkgs`:
+Inside the container, `run_rover.sh` sets the DDS environment (`RMW_IMPLEMENTATION`, `ROS_DOMAIN_ID=42`, `CYCLONEDDS_URI`) with `-e`, and `~/.bashrc` sets it again for interactive shells. `src/` is mounted at `/ros2_ws/src/custom_pkgs`:
 
 ```bash
 cd /ros2_ws && colcon build --symlink-install --packages-select <pkg> \
@@ -42,11 +48,11 @@ podman exec -it ugv02_rviz bash
 ros2 run teleop_twist_keyboard teleop_twist_keyboard
 ```
 
-`run_rviz.sh` mounts `$HOME/code/ros2/ugv02_workstation` at `/workstation`. Clone or link the `workstation/` folder to that path, or edit the script.
+`run_rviz.sh` mounts the `workstation/` folder it sits in at `/workstation`, so it works from any clone of this repo. Any arguments are run instead of a shell, e.g. `./workstation/run_rviz.sh rviz2 -d /workstation/bringup.rviz`.
 
 ## Bringup and testing
 
-The steps run in order. Steps 1 and 2 need no hardware beyond the TX2. Step 3 needs the INA219 wired, and step 4 needs the ESP32.
+The steps run in order. Steps 1–3 need no hardware beyond the TX2 (the external INA219 in step 3 is optional). Step 4 needs the ESP32.
 
 ### Step 0: Network and IP assumptions
 
@@ -55,9 +61,9 @@ The rover and the workstation find each other by unicast peer IP, so these value
 | Setting | Current value | Where it is set |
 | --- | --- | --- |
 | TX2 Wi-Fi IP / interface | `192.168.1.107` on `wlan0` | IP: `workstation/cyclonedds.xml` (`<Peer>`). Interface: `ugv02/cyclonedds.xml` (`<NetworkInterface>`) |
-| Workstation Wi-Fi IP / interface | `192.168.1.110` on `wlp4s0` | IP: `ugv02/cyclonedds.xml` (`<Peer>`). Interface: `workstation/cyclonedds.xml` (`<NetworkInterface>`) |
-| Subnet | both on the same `192.168.1.0/24` Wi-Fi | your router |
-| DDS domain | `ROS_DOMAIN_ID=42`, `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` | `ugv02/Dockerfile` and `workstation/Dockerfile` (`.bashrc`) |
+| Workstation IP / interface | `192.168.1.10` on `enp7s0` (wired Ethernet; its Wi-Fi `wlp4s0` is .51 and unused for DDS) | IP: `ugv02/cyclonedds.xml` (`<Peer>`). Interface: `workstation/cyclonedds.xml` (`<NetworkInterface>`) |
+| Subnet | both on the same `192.168.1.0/24` LAN (TX2 on Wi-Fi, workstation wired) | your router |
+| DDS domain | `ROS_DOMAIN_ID=42`, `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` | `ugv02/run_rover.sh` and `workstation/run_rviz.sh` (`-e`), and both Dockerfiles (`.bashrc`) |
 
 To change them:
 
@@ -72,14 +78,12 @@ To check: start any node on one side (for example `ros2 run demo_nodes_cpp talke
 ### Step 1: Build and unit-test `ugv02_bringup` (on the TX2)
 
 ```bash
-./ugv02/run_rover.sh                       # opens a shell in the container
+./ugv02/run_rover.sh                       # builds ugv02_bringup, opens a shell
 cd /ros2_ws
-colcon build --symlink-install --packages-select ugv02_bringup
-source install/setup.bash
 colcon test --packages-select ugv02_bringup && colcon test-result --verbose
 ```
 
-`run_rover.sh` uses `--rm`, so the build is lost when the container exits. Rebuild after each start; it takes about 10 s. For a second shell in the running container, use `docker exec -it ugv02_ros2 bash`; its `.bashrc` sources the workspace.
+`run_rover.sh` uses `--rm`, so the build is lost when the container exits, and it rebuilds on every start. After editing code in a running container, rerun `colcon build --symlink-install --packages-select ugv02_bringup`. For a second shell in the running container, use `docker exec -it ugv02_ros2 bash`; its `.bashrc` sources the workspace.
 
 The launch files read `config/*.yaml` from the install space. These are copies, even with `--symlink-install`, so after editing a YAML file in `src/`, rerun `colcon build` and relaunch. Launch arguments such as `port:=` or `i2c_bus:=` override the YAML only when you pass them.
 
@@ -108,20 +112,49 @@ What to expect:
 - When you stop the publisher, the driver logs `cmd_vel timeout: stopping base` about 0.5 s after the last message, and the simulator receives `X:0.0`.
 - Speeds above `max_linear` (0.4 m/s) are clamped.
 
-### Step 3: TX2 power monitor (INA219 on the TX2's I2C)
+### Step 2b: Drive the simulated rover from the workstation
 
-Wiring: the INA219 sits in the TX2 supply line after the battery, with `VIN+` on the battery side and `VIN-` on the TX2 side. Power the module from 3.3 V on J21 pin 1 and ground it on pin 6. Connect SDA to J21 pin 3 and SCL to J21 pin 5; these are `/dev/i2c-1`.
+This checks the whole software path, workstation → network → TX2 → ESP32, before any hardware is involved. First update the repo on both machines and check the IPs (step 0).
 
 ```bash
-# on the TX2 host or in the container
-i2cdetect -y -r 1                            # expect 40 (or 41/44/45 with address jumpers)
-ros2 launch ugv02_bringup power.launch.py    # add i2c_bus:=N if it is on another bus
-ros2 topic echo /tx2/battery                 # voltage (V), current (A, negative = discharging)
+# TX2
+./ugv02/run_rover.sh ros2 launch ugv02_bringup rover.launch.py sim:=true
+# workstation, terminal 1
+./workstation/run_rviz.sh rviz2 -d /workstation/bringup.rviz
+# workstation, terminal 2 (low default speeds; SPEED=0.3 TURN=1.0 ./workstation/teleop.sh to change)
+./workstation/teleop.sh
 ```
 
-- Settings are in `config/power.yaml`: `address`, `shunt_ohms` (0.1 on common modules) and `low_voltage_warn` (12.0 V suits 4S LiFePO4; use about 9.0 V for 3S).
-- Don't use bus 0. The kernel's `ina3221x` driver already owns addresses 0x40–0x43 there.
-- If the module isn't wired yet, the node logs a warning every 30 s and keeps retrying.
+What to expect:
+- RViz (fixed frame `odom`) shows the Wheel Odometry arrows move as you drive.
+- `ros2 topic hz /odom/wheel` in the workstation container (`podman exec -it ugv02_rviz bash`) shows about 20 Hz. The Ubuntu 24.04 host itself has no ROS.
+- Releasing the keys stops the rover within about 0.5 s.
+
+### Step 3: TX2 power and thermal monitor
+
+`ugv02_power` needs no extra hardware. It reads the TX2's own INA3221 power monitors and thermal zones from sysfs. These files are root-only, so run it in the privileged container. If an external INA219 is fitted, it uses that too.
+
+```bash
+ros2 launch ugv02_bringup power.launch.py
+ros2 topic echo /tx2/battery        # supply voltage (V), current (A, negative = discharging)
+ros2 topic echo /tx2/power_in       # TX2 module input power (W, VDD_IN)
+ros2 topic echo /diagnostics        # every rail (V, A, W) and every thermal zone
+```
+
+On the workstation, `ros2 topic echo /diagnostics` shows the statuses: level 0 is OK, 1 WARN and 2 ERROR. A GUI viewer (`ros-humble-rqt-robot-monitor`) isn't in the workstation image yet.
+
+What the outputs mean:
+- The **rails** are the module rails (`VDD_IN`, `VDD_SYS_CPU`, `VDD_SYS_GPU`, `VDD_SYS_SOC`, `VDD_SYS_DDR`, `VDD_4V0_WIFI`) and the dev-kit carrier rails (`VDD_MUX`, `VDD_5V0_IO_SYS`, `VDD_3V3_SYS`, and others).
+- **`/tx2/battery`** comes from the external INA219 if one is fitted, which measures the whole TX2 board. Otherwise it uses `VDD_IN`: its voltage is the supply voltage, but its current covers only the module, not the carrier's USB devices and fan. `VDD_MUX` is not the carrier's total input (on the dev kit it read 0.04 A against `VDD_IN`'s 0.24 A). The message's `location` field names the source.
+- **Measured on the dev kit** (19 V adapter, idle): `VDD_IN` 19.09 V, 0.24 A, 4.5 W.
+- **Warnings:** the supply status warns below `low_voltage_warn`. The thermal status warns at `temp_warn` (80 °C) and errors at `temp_error` (90 °C) on the hottest zone. `PMIC-Die` and `thermal-fan-est` are ignored, because they are fixed or estimated values.
+- **Settings** are in `config/power.yaml`. Floats must stay floats (`80.0`, not `80`), or Humble rejects the parameter.
+
+**Optional external INA219** (not fitted yet):
+- **Wiring:** put it in the TX2 supply line after the battery, with `VIN+` on the battery side and `VIN-` on the TX2 side. Power it from 3.3 V on J21 pin 1 and ground it on pin 6. Connect SDA to J21 pin 3 and SCL to J21 pin 5; these are `/dev/i2c-1`.
+- **Check:** `i2cdetect -y -r 1` should show `40` (or 41/44/45 with address jumpers).
+- **Startup:** the node probes for it once at startup. If it isn't found, the node logs one info line and carries on without it. Restart the node after fitting it.
+- **Bus:** don't use bus 0. The kernel's `ina3221x` driver already owns addresses 0x40–0x43 there.
 
 ### Step 4: Driver on the real ESP32
 
@@ -147,7 +180,9 @@ Topics:
 | `/imu/data_raw` | `sensor_msgs/Imu` | accel + gyro, frame `imu_link`, no orientation |
 | `/imu/mag` | `sensor_msgs/MagneticField` | Tesla |
 | `/battery_voltage` | `std_msgs/Float32` | UGV02 pack voltage, from the ESP32 |
-| `/tx2/battery` | `sensor_msgs/BatteryState` | TX2 supply, from the INA219 (`ugv02_power`) |
+| `/tx2/battery` | `sensor_msgs/BatteryState` | TX2 supply: external INA219, else `VDD_IN` (`ugv02_power`) |
+| `/tx2/power_in` | `std_msgs/Float32` | TX2 module input power, W (`ugv02_power`) |
+| `/diagnostics` | `diagnostic_msgs/DiagnosticArray` | TX2 rails and thermal zones (`ugv02_power`) |
 
 If the ESP32 stops streaming for 1 s (for example after a reboot), the driver resends the startup commands. If the serial port disappears, it reconnects.
 
@@ -163,11 +198,11 @@ If the ESP32 stops streaming for 1 s (for example after a reboot), the driver re
 
 ## Networking
 
-Each side's `cyclonedds.xml` names its own Wi-Fi interface and the other machine's IP as a unicast peer:
+Each side's `cyclonedds.xml` names its own network interface and the other machine's IP as a unicast peer:
 
 | File | Interface | Peer |
 | --- | --- | --- |
-| `ugv02/cyclonedds.xml` | `wlan0` | workstation `192.168.1.110` |
-| `workstation/cyclonedds.xml` | `wlp4s0` | TX2 `192.168.1.107` |
+| `ugv02/cyclonedds.xml` | `wlan0` | workstation `192.168.1.10` |
+| `workstation/cyclonedds.xml` | `enp7s0` | TX2 `192.168.1.107` |
 
 See [Step 0](#step-0-network-and-ip-assumptions) for how to change these values and check discovery.
