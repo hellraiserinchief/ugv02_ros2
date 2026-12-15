@@ -75,8 +75,8 @@ This project implements a distributed, headless-first **ROS 2 Humble** robotics 
 | Component | Interface & Port | Power Source | Notes |
 | :--- | :--- | :--- | :--- |
 | **NVIDIA Jetson TX2** | Host Compute (`--net=host`, `--privileged`) | Dedicated 12V–19V step-up/battery rail | Mounted on upper 1020 aluminum rails with `/mnt/ssd` storage |
-| **UGV02 ESP32 Board** | USB-UART (`/dev/ttyUSB0` or `/dev/ttyACM0`, `115200` baud) | UGV02 3S 18650 Pack | Persistent udev symlink recommended (`/dev/ugv_esp32`) |
-| **Slamtec RPLidar A1** | USB-UART CP2102 (`/dev/ttyUSB1`, `115200` baud) | Jetson TX2 USB 3.0 Hub (5V) | 360° 2D laser scanner, 12 m range; udev symlink `/dev/rplidar` |
+| **UGV02 ESP32 Board** | USB CDC-ACM, CH343 (`/dev/ttyACM0`, `115200` baud) | UGV02 3S 18650 Pack | udev symlink `/dev/ugv_esp32` (`ugv02/host/`) |
+| **Slamtec RPLidar A1** | USB-UART CP2102 (`/dev/ttyUSB0`, `115200` baud) | Jetson TX2 USB 3.0 Hub (5V) | 360° 2D laser scanner, 12 m range; udev symlink `/dev/rplidar` |
 | **ReSpeaker Mic Array** | USB 2.0 Audio + HID (`VID:PID 2886:0018`, `/dev/snd`) | Jetson TX2 USB Hub (5V) | Requires `/dev/snd` + `/dev/bus/usb` passed into Docker container |
 | **Onboard Speakers** | 3.5 mm AUX from ReSpeaker (or USB Audio Out) | 5V USB / 12V Buck Rail | Enables local TTS alerts, navigation status, and voice interaction |
 | **Xbox Kinect (Phase 2)** | USB 3.0 Type-A (`libfreenect` / `libfreenect2`) | Dedicated 12V regulated buck/boost supply | Requires external 12V power adapter/rail; high USB bandwidth |

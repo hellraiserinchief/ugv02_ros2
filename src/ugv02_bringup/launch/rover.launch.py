@@ -1,16 +1,19 @@
-"""Rover base bringup on the TX2: ESP32 driver + TX2 power/thermal monitor.
+"""Rover bringup on the TX2: ESP32 driver, RPLidar, TX2 power/thermal monitor, ReSpeaker audio.
 
-    ros2 launch ugv02_bringup rover.launch.py                  # real ESP32 (port from driver.yaml)
-    ros2 launch ugv02_bringup rover.launch.py port:=/dev/ttyUSB0
-    ros2 launch ugv02_bringup rover.launch.py sim:=true        # simulated ESP32, no hardware
+    ros2 launch ugv02_bringup rover.launch.py                  # real ESP32 + lidar (udev names)
+    ros2 launch ugv02_bringup rover.launch.py port:=/dev/ttyACM0 lidar_port:=/dev/ttyUSB0
+    ros2 launch ugv02_bringup rover.launch.py lidar:=false     # no lidar
+    ros2 launch ugv02_bringup rover.launch.py sim:=true        # simulated ESP32, no lidar, no audio
     ros2 launch ugv02_bringup rover.launch.py power:=false     # skip the TX2 power/thermal monitor
+    ros2 launch ugv02_bringup rover.launch.py audio:=false     # skip the ReSpeaker node
 """
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, ExecuteProcess, LogInfo, OpaqueFunction,
-                            TimerAction)
+                            RegisterEventHandler, TimerAction)
+from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -40,9 +43,9 @@ def _setup(context):
     driver = Node(package='ugv02_bringup', executable='ugv02_driver', name='ugv02_driver',
                   output='screen', parameters=driver_params)
 
+    lib = os.path.join(os.path.dirname(os.path.dirname(share)), 'lib', 'ugv02_bringup')
     if sim:
-        exe = os.path.join(os.path.dirname(os.path.dirname(share)), 'lib',
-                           'ugv02_bringup', 'fake_esp32')
+        exe = os.path.join(lib, 'fake_esp32')
         actions.append(ExecuteProcess(cmd=[exe, '--link', port], output='screen',
                                       name='fake_esp32'))
         # Give the simulator a moment to create the pty link.
@@ -50,10 +53,45 @@ def _setup(context):
     else:
         actions.append(driver)
 
+    lidar = LaunchConfiguration('lidar').perform(context).strip().lower()
+    if (not sim) if lidar in ('', 'auto') else _truthy(lidar):
+        # Like rplidar_ros' rplidar_a1_launch.py, with our frame name.
+        lidar_port = LaunchConfiguration('lidar_port').perform(context)
+        lidar_node = Node(
+            package='rplidar_ros', executable='rplidar_node', name='rplidar_node',
+            output='screen',
+            parameters=[{
+                'channel_type': 'serial',
+                'serial_port': lidar_port,
+                'serial_baudrate': 115200,
+                'frame_id': 'laser_frame',
+                'inverted': False,
+                'angle_compensate': True,
+                # No scan_mode: the lidar uses its typical mode (Express on this
+                # A1, firmware 1.25). 'Sensitivity' from rplidar_a1_launch.py is
+                # not supported by it and makes the node exit.
+            }])
+        actions.append(lidar_node)
+        # rplidar_node stops the motor itself on Ctrl-C / docker stop. If it
+        # exits on its own (crash, failed start) this stops the motor. Launch
+        # skips the hook during its own shutdown, so it never races that path.
+        actions.append(RegisterEventHandler(OnProcessExit(
+            target_action=lidar_node,
+            on_exit=[ExecuteProcess(cmd=[os.path.join(lib, 'lidar_motor'), 'stop', lidar_port],
+                                    output='screen', name='lidar_motor_stop')])))
+
     if use_power:
         actions.append(Node(package='ugv02_bringup', executable='ugv02_power',
                             name='ugv02_power', output='screen',
                             parameters=[os.path.join(share, 'config', 'power.yaml')]))
+
+    audio = LaunchConfiguration('audio').perform(context).strip().lower()
+    if (not sim) if audio in ('', 'auto') else _truthy(audio):
+        # Tolerates a missing ReSpeaker: it retries the USB side and only fails to speak.
+        audio_share = get_package_share_directory('ugv02_audio')
+        actions.append(Node(package='ugv02_audio', executable='ugv02_audio',
+                            name='ugv02_audio', output='screen',
+                            parameters=[os.path.join(audio_share, 'config', 'audio.yaml')]))
     return actions
 
 
@@ -64,7 +102,14 @@ def generate_launch_description():
         DeclareLaunchArgument('port', default_value='',
                               description='ESP32 serial port (empty = driver.yaml, or the '
                                           'simulator link when sim:=true)'),
+        DeclareLaunchArgument('lidar', default_value='auto',
+                              description='start the RPLidar A1: auto = yes unless sim:=true'),
+        DeclareLaunchArgument('lidar_port', default_value='/dev/rplidar',
+                              description='RPLidar serial port (udev symlink, or /dev/ttyUSB0)'),
         DeclareLaunchArgument('power', default_value='true',
                               description='also start the TX2 power/thermal monitor (ugv02_power)'),
+        DeclareLaunchArgument('audio', default_value='auto',
+                              description='start the ReSpeaker DOA/VAD + /tts/say node '
+                                          '(ugv02_audio): auto = yes unless sim:=true'),
         OpaqueFunction(function=_setup),
     ])

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Keyboard teleop into the running ugv02_rviz container (start ./run_rviz.sh first).
 # Speeds start low for bench tests; i/k etc. drive, q/z scale speed, space or k stops.
-# Releasing all keys stops the rover within ~0.5 s (driver cmd_timeout). teleop
-# publishes once per key event, so if your desktop's key-repeat delay is longer
-# than 0.5 s a held key may stutter once at the start.
+# Releasing all keys stops the rover within ~1 s (driver cmd_timeout). teleop
+# publishes once per key event; cmd_timeout must stay above the desktop's
+# key-repeat delay (~0.5-0.66 s) or held keys stutter.
 SPEED=${SPEED:-0.15}   # m/s
 TURN=${TURN:-0.8}      # rad/s
 # The node declares these as doubles; force a decimal point so SPEED=1 works.

@@ -1,0 +1,12 @@
+ugv02_audio:
+  ros__parameters:
+    device: plughw:ArrayUAC10,0   # ALSA output: the ReSpeaker's 3.5 mm jack (plughw converts the format)
+    voice: en                     # espeak-ng --voices=en lists others (en-us, en+f3, ...)
+    speed: 140                    # words per minute (integer)
+    amplitude: 130                # 0-200 (integer); ~180 starts to clip
+    max_queue: 5                  # sentences waiting to be spoken; more are dropped
+    poll_rate: 10.0               # Hz, DOA/VAD reads over USB
+    usb_retry: 5.0                # s between attempts to find the array
+    frame_id: respeaker_link      # URDF frame of the array (not published yet)
+    doa_offset_deg: 0.0           # rotate the array's 0 deg onto the robot's forward (+x); see learn/12
+    doa_reverse: false            # true if the array's angle turns clockwise

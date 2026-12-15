@@ -40,13 +40,13 @@ class Ugv02Driver(Node):
     def __init__(self):
         super().__init__('ugv02_driver')
         p = self.declare_parameter
-        self.port = p('port', '/dev/ttyUSB0').value
+        self.port = p('port', '/dev/ugv_esp32').value
         self.baud = p('baud', 115200).value
         self.cmd_mode = p('cmd_mode', 'ros').value          # 'ros' (T:13) or 'wheel' (T:1)
         self.track_width = p('track_width', 0.20).value
         self.max_linear = p('max_linear', 0.4).value
         self.max_angular = p('max_angular', 2.0).value
-        self.cmd_timeout = p('cmd_timeout', 0.5).value
+        self.cmd_timeout = p('cmd_timeout', 1.0).value
         self.feedback_interval_ms = p('feedback_interval_ms', 50).value
         self.odom_frame = p('odom_frame', 'odom').value
         self.base_frame = p('base_frame', 'base_footprint').value
@@ -251,7 +251,10 @@ class Ugv02Driver(Node):
     def shutdown(self):
         self.running = False
         self.send_velocity(0.0, 0.0)
-        self.reader.join(timeout=1.0)
+        try:
+            self.reader.join(timeout=1.0)
+        except KeyboardInterrupt:
+            pass  # second Ctrl-C (terminal + launch both send SIGINT); stop already sent
         self.close_port()
 
 

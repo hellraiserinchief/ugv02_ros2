@@ -14,7 +14,9 @@ Three compute tiers talk over Wi-Fi using CycloneDDS (`RMW_IMPLEMENTATION=rmw_cy
 ## Repository layout and current state
 
 - `ugv02/`: TX2 container assets: `Dockerfile`, `run_rover.sh`, `cyclonedds.xml`, and `extra.txt` (the hardware BOM, not code).
-- `src/ugv02_bringup/` (ament_python; `src/` is mounted at `/ros2_ws/src/custom_pkgs`): ROS-free logic lives in `protocol.py` (ESP32 JSON protocol and odometry) and `ina219.py` (raw i2c-dev, no smbus). The rclpy nodes are thin wrappers: `driver_node.py` (`ugv02_driver`) and `power_node.py` (`ugv02_power`: TX2 built-in INA3221 rails + thermal zones via `tegra_power.py`, which needs root sysfs access, plus an optional external INA219). `fake_esp32.py` is a pty simulator for bench tests. Unit tests in `test/` cover only the ROS-free modules. The driver must not publish TF; the EKF will own `odom→base_footprint`. Code must stay **Python 3.6** compatible (container). Planned next: URDF, `hardware.launch.py`, EKF, SLAM, Nav2 and `ugv02_audio` (see the roadmap in README).
+- `src/ugv02_bringup/` (ament_python; `src/` is mounted at `/ros2_ws/src/custom_pkgs`): ROS-free logic lives in `protocol.py` (ESP32 JSON protocol and odometry) and `ina219.py` (raw i2c-dev, no smbus). The rclpy nodes are thin wrappers: `driver_node.py` (`ugv02_driver`) and `power_node.py` (`ugv02_power`: TX2 built-in INA3221 rails + thermal zones via `tegra_power.py`, which needs root sysfs access, plus an optional external INA219). `fake_esp32.py` is a pty simulator for bench tests. Unit tests in `test/` cover only the ROS-free modules. The driver must not publish TF; the EKF will own `odom→base_footprint`. Code must stay **Python 3.6** compatible (container). `lidar_motor.py` stops or starts the RPLidar motor via DTR; it's also installed on the host for the udev rule. Planned next: URDF, EKF, SLAM and Nav2 (see the roadmap in README).
+- `src/ugv02_audio/` (ament_python): the `ugv02_audio` node publishes `/audio/doa` (PoseStamped yaw) and `/audio/vad`, and speaks `/tts/say` via `espeak-ng --stdin --stdout | aplay -D plughw:ArrayUAC10,0`. The ROS-free parts are `respeaker_usb.py` (XVF-3000 vendor control reads, Seeed tuning.py encoding, needs pyusb) and `tts.py` (speech queue). `respeaker_probe` prints DOA and VAD. The node tolerates a missing array or pyusb. `run_rover.sh` builds both custom packages, and `rover.launch.py` starts the audio node unless `sim:=true` or `audio:=false`.
+- `learn/`: numbered notes explaining the ROS 2 concepts used here, tied to this repo's files. The user is learning ROS 2 with this project, so when a change introduces a new concept (URDF, EKF, SLAM, Nav2, audio), extend or add a note.
 - `workstation/`: off-board operator container (x86 desktop, **podman**, not docker). It holds a `Dockerfile` (based on `osrf/ros:humble-desktop` with apt `ros-humble-*` packages, unlike the TX2), `run_rviz.sh`, its own `cyclonedds.xml`, and the RViz config `ugv02.rviz` (fixed frame `map`, with `/scan`, `/map`, `/odometry/filtered`, TF and the Nav2 panel).
 
 ## Platform constraints (important)
@@ -61,8 +63,9 @@ DDS/connectivity checks: `ros2 doctor`, `ros2 topic hz /scan`, `ros2 node list` 
 
 ## Device conventions
 
-- ESP32: `/dev/ttyUSB0` or `/dev/ttyACM0`. The preferred udev symlink is `/dev/ugv_esp32`.
-- RPLidar A1: `/dev/ttyUSB1`. The preferred symlink is `/dev/rplidar`.
+- ESP32 on the UGV02 board: CH343 `1a86:55d3`, serial `5C37181948`, normally `/dev/ttyACM0`. The udev symlink is `/dev/ugv_esp32`.
+- RPLidar A1 (model 24, firmware 1.25): CP2102 `10c4:ea60`, serial `0001`, normally `/dev/ttyUSB0`. The udev symlink is `/dev/rplidar`. It doesn't support the `Sensitivity` scan mode, so leave `scan_mode` unset (it uses Express, about 7 Hz).
+- The udev rules and the Docker boot fix live in `ugv02/host/`. Install them with `sudo ./ugv02/host/install_host_config.sh` on the TX2 host. The driver and launch defaults assume these symlinks.
 - ReSpeaker v2.0: USB `2886:0018`. It needs `/dev/snd` and `/dev/bus/usb` in the container, which `-v /dev:/dev --privileged` covers.
 - Key topics: `/cmd_vel`, `/odom/wheel`, `/imu/data_raw`, `/battery_voltage`, `/scan`, `/odometry/filtered`, `/map`, `/audio/{raw,doa,vad}`, `/tts/say`.
 - TF chain: `map → odom` (slam_toolbox) `→ base_footprint` (EKF) `→ base_link → {laser_frame, imu_link, respeaker_link, camera_link}` (URDF).

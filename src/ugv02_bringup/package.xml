@@ -17,6 +17,8 @@
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>python3-serial</exec_depend>
+  <exec_depend>rplidar_ros</exec_depend>
+  <exec_depend>ugv02_audio</exec_depend>
 
   <test_depend>python3-pytest</test_depend>
 

@@ -27,6 +27,7 @@ setup(
             'ugv02_driver = ugv02_bringup.driver_node:main',
             'ugv02_power = ugv02_bringup.power_node:main',
             'fake_esp32 = ugv02_bringup.fake_esp32:main',
+            'lidar_motor = ugv02_bringup.lidar_motor:main',
         ],
     },
 )

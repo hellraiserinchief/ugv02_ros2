@@ -4,7 +4,7 @@
 #   ./ugv02/run_rover.sh                       interactive shell
 #   ./ugv02/run_rover.sh ros2 launch ugv02_bringup rover.launch.py sim:=true
 #
-# On every start it builds ugv02_bringup (about 10 s) from the mounted src/,
+# On every start it builds ugv02_bringup and ugv02_audio (about 15 s) from the mounted src/,
 # then runs the given command, or bash if none. Second shell into a running
 # container: docker exec -it ugv02_ros2 bash
 # `docker stop ugv02_ros2` sends SIGINT (like Ctrl-C): this Humble ros2 launch
@@ -35,8 +35,9 @@ exec docker run $TTY_FLAGS --rm \
   /bin/bash -c '
     source /ros2_ws/install/setup.bash
     cd /ros2_ws
-    if ! colcon build --symlink-install --packages-select ugv02_bringup > /tmp/build.log 2>&1; then
-      cat /tmp/build.log; echo "ugv02_bringup build failed" >&2; exit 1
+    if ! colcon build --symlink-install --packages-select ugv02_bringup ugv02_audio \
+        > /tmp/build.log 2>&1; then
+      cat /tmp/build.log; echo "ugv02 package build failed" >&2; exit 1
     fi
     source /ros2_ws/install/setup.bash
     if [ $# -gt 0 ]; then exec "$@"; else exec bash; fi

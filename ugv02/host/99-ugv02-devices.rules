@@ -1,0 +1,26 @@
+# Stable device names for the UGV02 rover on the Jetson TX2.
+# Install with ugv02/host/install_host_config.sh (needs sudo).
+#
+#   /dev/ugv_esp32  Waveshare UGV02 driver board ESP32, CH343 USB-serial (ttyACM*)
+#   /dev/rplidar    Slamtec RPLidar A1 USB adapter, CP2102 (ttyUSB*)
+#
+# ID_MM_DEVICE_IGNORE stops ModemManager from probing these ports as modems
+# (it held the ESP32 port for a few seconds after every plug-in).
+#
+# Lidar extras:
+#   SYSTEMD_WANTS="" cancels gpsd's 60-gpsd.rules hook, which registers every
+#   CP2102 (10c4:ea60) with gpsd as a GPS. gpsd probing the port would corrupt
+#   the scan data. (gpsd's /dev/gps0 symlink may still appear; it is harmless.)
+#   RUN stops the motor on plug-in ("add" only): the A1 motor spins whenever
+#   DTR is low, which is the state of a freshly plugged-in adapter. The tool
+#   leaves the port alone if a process (rplidar_node) already has it open.
+#
+# Matching: vendor/product ID plus serial number. If you swap in a different
+# ESP32 board or lidar, update the serial (udevadm info -a -n /dev/ttyACM0 |
+# grep serial). The RPLidar adapter reports the generic serial "0001", so any
+# other CP2102 device with that serial would also match; unplug such devices
+# or change this rule if that ever happens.
+
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", ATTRS{serial}=="5C37181948", SYMLINK+="ugv_esp32", ENV{ID_MM_DEVICE_IGNORE}="1"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", ATTRS{serial}=="0001", SYMLINK+="rplidar", ENV{ID_MM_DEVICE_IGNORE}="1", ENV{SYSTEMD_WANTS}=""
+ACTION=="add", SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", ATTRS{serial}=="0001", RUN+="/usr/bin/python3 /usr/local/sbin/ugv02-lidar-motor stop $devnode"

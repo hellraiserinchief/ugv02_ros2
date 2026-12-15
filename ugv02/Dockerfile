@@ -79,8 +79,7 @@ RUN /bin/bash -c "source ${ROS_SETUP} && \
       --skip-keys='console_bridge fastcdr fastrtps rti-connext-dds-6.0.1 urdfdom_headers python3-opencv geographiclib libgeographiclib-dev libxtensor-dev xsimd libnanoflann-dev ignition_math6_vendor nav2_rviz_plugins rviz_rendering rviz_common rviz_default_plugins libqt5-core libqt5-gui libqt5-opengl libqt5-widgets libqt5core5t64 libqt5gui5t64 libqt5opengl5t64 libqt5widgets5t64' && \
     rm -rf /var/lib/apt/lists/*"
 
-# 5. Copy CycloneDDS config, build slam_toolbox first (fast validation), then finish all remaining packages
-COPY cyclonedds.xml /ros2_ws/cyclonedds.xml
+# 5. Build slam_toolbox first (fast validation), then finish all remaining packages
 
 RUN /bin/bash -c "source ${ROS_SETUP} && \
     colcon build --symlink-install --parallel-workers 4 --packages-up-to slam_toolbox \
@@ -108,5 +107,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       alsa-utils \
       sox \
     && rm -rf /var/lib/apt/lists/*
+
+# 8. ReSpeaker control and TTS: pyusb for the mic array's USB control interface
+#    (DOA, VAD, tuning parameters, firmware DFU with click), espeak-ng for /tts/say.
+#    Separate layer so adding it doesn't rebuild the ROS workspace above.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      python3-usb \
+      python3-click \
+      espeak-ng \
+    && rm -rf /var/lib/apt/lists/*
+
+# 9. Default CycloneDDS config, last so editing it (e.g. a peer IP) doesn't
+#    invalidate the cached workspace build. run_rover.sh mounts the live file
+#    over this copy anyway.
+COPY cyclonedds.xml /ros2_ws/cyclonedds.xml
 
 CMD ["/bin/bash"]

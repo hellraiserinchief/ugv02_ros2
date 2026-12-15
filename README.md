@@ -6,6 +6,8 @@ The full design is in [PROJECT_PLAN.md](PROJECT_PLAN.md): architecture, topics, 
 
 ## Layout
 
+Step-by-step bringup guides: [`ugv02/README.md`](ugv02/README.md) for the TX2 rover and [`workstation/README.md`](workstation/README.md) for RViz and teleop. The ROS 2 concepts behind this repo are explained in [`learn/`](learn/README.md).
+
 | Path | Runs on | Contents |
 | --- | --- | --- |
 | `ugv02/` | Jetson TX2 (L4T r32.7.1, arm64, Docker) | Image with Humble built from source: CycloneDDS, robot_localization, slam_toolbox, Nav2 (headless), rplidar_ros and audio tools |
@@ -17,15 +19,44 @@ The full design is in [PROJECT_PLAN.md](PROJECT_PLAN.md): architecture, topics, 
 ```bash
 docker build -t ugv02_humble:v1.0 ugv02/   # long: builds the ROS workspace from source
 ./ugv02/run_rover.sh                       # shell in the container (host network, privileged, /dev)
-./ugv02/run_rover.sh ros2 launch ugv02_bringup rover.launch.py            # real ESP32
-./ugv02/run_rover.sh ros2 launch ugv02_bringup rover.launch.py sim:=true  # simulated ESP32
+./ugv02/run_rover.sh ros2 launch ugv02_bringup rover.launch.py            # real ESP32 + lidar
+./ugv02/run_rover.sh ros2 launch ugv02_bringup rover.launch.py sim:=true  # simulated ESP32, no lidar
 docker exec -it ugv02_ros2 bash            # second shell into the running container
 docker stop ugv02_ros2                     # clean stop (sends SIGINT, like Ctrl-C)
 ```
 
-On every start `run_rover.sh` builds `ugv02_bringup` from `src/` (about 10 s), then runs the given command, or a shell if none. `rover.launch.py` starts the ESP32 driver and the TX2 power/thermal monitor. Its arguments are `sim:=true` (simulated ESP32), `port:=/dev/ttyUSB0` and `power:=false`.
+On every start `run_rover.sh` builds `ugv02_bringup` from `src/` (about 10 s), then runs the given command, or a shell if none. `rover.launch.py` starts the ESP32 driver, the RPLidar (`/scan`, frame `laser_frame`) and the TX2 power/thermal monitor. Its arguments are:
+- `sim:=true`: simulated ESP32. The lidar is then off unless `lidar:=true`.
+- `port:=` / `lidar_port:=`: the serial ports. They default to `/dev/ugv_esp32` and `/dev/rplidar`.
+- `lidar:=false`: don't start the lidar.
+- `power:=false`: don't start the power/thermal monitor.
 
 `run_rover.sh` uses absolute paths under `/mnt/ssd/ugv02_ros2`, so clone the repo there on the TX2. If `src/` doesn't exist yet, Docker creates it as root.
+
+### TX2 host setup (once per TX2, needs sudo)
+
+The host configuration is kept in `ugv02/host/`. Install it on the TX2 host, not in the container:
+
+```bash
+sudo ./ugv02/host/install_host_config.sh
+ls -l /dev/ugv_esp32 /dev/rplidar          # symlinks appear once the devices are plugged in
+```
+
+It installs two things:
+- **`99-ugv02-devices.rules`** into `/etc/udev/rules.d/`:
+  - It gives the devices stable names: `/dev/ugv_esp32` for the UGV02 board's ESP32 (CH343, `1a86:55d3`, serial `5C37181948`, usually `ttyACM0`) and `/dev/rplidar` for the RPLidar A1 (CP2102, `10c4:ea60`, serial `0001`, usually `ttyUSB0`).
+  - It tells ModemManager to leave both ports alone. Otherwise it probes the ESP32 as a modem for a few seconds after every plug-in.
+  - It keeps gpsd off the lidar. gpsd's own rules register every CP2102 adapter as a GPS, and its probing would corrupt the scan data.
+  - It stops the lidar motor on plug-in, using `ugv02-lidar-motor` (a copy of `src/ugv02_bringup/ugv02_bringup/lidar_motor.py` in `/usr/local/sbin`). The A1's motor otherwise spins whenever it has USB power.
+  - The rules match by serial number. If you replace the ESP32 board or the lidar, update the serial in the rule. `udevadm info -a -n /dev/ttyACM0 | grep serial` shows it.
+- **`docker-wait-for-ssd.conf`** into `/etc/systemd/system/docker.service.d/`. Docker's storage is on the SSD, and without this Docker can start before the SSD is mounted. All images then seem to be missing until Docker is restarted.
+
+To undo: `sudo rm /etc/udev/rules.d/99-ugv02-devices.rules /usr/local/sbin/ugv02-lidar-motor /etc/systemd/system/docker.service.d/wait-for-ssd.conf`, then `sudo udevadm control --reload-rules && sudo systemctl daemon-reload`.
+
+USB ports on the TX2 dev kit:
+- The UGV02 board has two USB ports. Only one of them goes to the ESP32: the other showed nothing on the TX2.
+- Both TX2 ports work. The micro-USB OTG port needs an OTG adapter (micro-B male to USB-A female), which switches it to host mode.
+- Tested layout: ESP32 on the OTG port, lidar on the USB-A port.
 
 Inside the container, `run_rover.sh` sets the DDS environment (`RMW_IMPLEMENTATION`, `ROS_DOMAIN_ID=42`, `CYCLONEDDS_URI`) with `-e`, and `~/.bashrc` sets it again for interactive shells. `src/` is mounted at `/ros2_ws/src/custom_pkgs`:
 
@@ -48,7 +79,7 @@ podman exec -it ugv02_rviz bash
 ros2 run teleop_twist_keyboard teleop_twist_keyboard
 ```
 
-`run_rviz.sh` mounts the `workstation/` folder it sits in at `/workstation`, so it works from any clone of this repo. Any arguments are run instead of a shell, e.g. `./workstation/run_rviz.sh rviz2 -d /workstation/bringup.rviz`.
+`run_rviz.sh` mounts the `workstation/` folder it sits in at `/workstation`, so it works from any clone of this repo. Any arguments are run instead of a shell, e.g. `./workstation/run_rviz.sh rviz2 -d /workstation/bringup.rviz`. If the first argument is an option, `rviz2` is put in front, so `./workstation/run_rviz.sh -d /workstation/bringup.rviz` does the same.
 
 ## Bringup and testing
 
@@ -109,7 +140,7 @@ ros2 topic echo /odom/wheel                  # x increases, twist.linear.x ~0.2
 
 What to expect:
 - Shell 1 logs `{"T":13,"X":0.2,"Z":0.0}` for each command.
-- When you stop the publisher, the driver logs `cmd_vel timeout: stopping base` about 0.5 s after the last message, and the simulator receives `X:0.0`.
+- When you stop the publisher, the driver logs `cmd_vel timeout: stopping base` about 1 s after the last message (`cmd_timeout`), and the simulator receives `X:0.0`.
 - Speeds above `max_linear` (0.4 m/s) are clamped.
 
 ### Step 2b: Drive the simulated rover from the workstation
@@ -128,7 +159,7 @@ This checks the whole software path, workstation → network → TX2 → ESP32, 
 What to expect:
 - RViz (fixed frame `odom`) shows the Wheel Odometry arrows move as you drive.
 - `ros2 topic hz /odom/wheel` in the workstation container (`podman exec -it ugv02_rviz bash`) shows about 20 Hz. The Ubuntu 24.04 host itself has no ROS.
-- Releasing the keys stops the rover within about 0.5 s.
+- Releasing the keys stops the rover within about 1 s (`cmd_timeout`). It is 1.0 s rather than 0.5 s because the desktop's key-repeat delay (about 0.5–0.66 s) made held keys stutter at 0.5 s.
 
 ### Step 3: TX2 power and thermal monitor
 
@@ -158,14 +189,15 @@ What the outputs mean:
 
 ### Step 4: Driver on the real ESP32
 
-1. Connect the UGV02's ESP32 USB port to the TX2, with the battery on and the **wheels off the ground**.
-2. Find the port: `ls /dev/ttyUSB* /dev/ttyACM*`. The RPLidar also appears as a `ttyUSB` device, so check `dmesg | tail` while plugging in.
-3. Start the driver with `ros2 launch ugv02_bringup driver.launch.py port:=/dev/ttyUSB0`, or set `port` in `config/driver.yaml` and rebuild.
+1. Connect the UGV02's ESP32 USB port to the TX2 (see [TX2 host setup](#tx2-host-setup-once-per-tx2-needs-sudo)). The battery must be on and the **wheels off the ground**.
+2. Check the device: `ls -l /dev/ugv_esp32`. Without the udev rules, it is the CH343 on `/dev/ttyACM0`; `dmesg | tail` shows it when plugged in.
+3. Start everything: `./ugv02/run_rover.sh ros2 launch ugv02_bringup rover.launch.py`. Without the udev rules, add `port:=/dev/ttyACM0 lidar_port:=/dev/ttyUSB0`.
 4. Check the feedback:
    - `ros2 topic hz /odom/wheel` should be about 20 Hz.
    - `/imu/data_raw` should show z ≈ 9.8 m/s² at rest.
    - `/battery_voltage` should match the pack voltage.
-5. Drive from the workstation (`teleop_twist_keyboard`) with small speeds first.
+   - Measured on this rover: 20 Hz, z = 10.2 m/s², 12.2 V.
+5. Drive from the workstation: run `./workstation/run_rviz.sh -d /workstation/bringup.rviz`, then `./workstation/teleop.sh` (see step 2b). Start with small speeds.
 6. Calibrate:
    - Drive 1 m straight and compare `/odom/wheel` x. Each odometer count is 1 cm.
    - Spin 360° in place and adjust `track_width` in `config/driver.yaml` until the odometry yaw matches; rebuild and relaunch after each change. Skid-steer usually needs a larger value than the physical track.
@@ -183,18 +215,22 @@ Topics:
 | `/tx2/battery` | `sensor_msgs/BatteryState` | TX2 supply: external INA219, else `VDD_IN` (`ugv02_power`) |
 | `/tx2/power_in` | `std_msgs/Float32` | TX2 module input power, W (`ugv02_power`) |
 | `/diagnostics` | `diagnostic_msgs/DiagnosticArray` | TX2 rails and thermal zones (`ugv02_power`) |
+| `/scan` | `sensor_msgs/LaserScan` | RPLidar A1, frame `laser_frame`, about 7 Hz (`rplidar_node`) |
+| `/audio/doa` | `geometry_msgs/PoseStamped` | ReSpeaker direction of arrival as a yaw in `respeaker_link`, 10 Hz (`ugv02_audio`) |
+| `/audio/vad` | `std_msgs/Bool` | true while voice is detected (`ugv02_audio`) |
+| `/tts/say` (sub) | `std_msgs/String` | text spoken through the ReSpeaker's 3.5 mm jack with espeak-ng (`ugv02_audio`) |
 
 If the ESP32 stops streaming for 1 s (for example after a reboot), the driver resends the startup commands. If the serial port disappears, it reconnects.
 
 ### Remaining roadmap
 
-1. ~~ESP32 serial driver and TX2 power monitor~~ (done, pending the hardware check in step 4)
+1. ~~ESP32 serial driver, TX2 power monitor, lidar bringup, udev names~~ (done and tested on hardware; `track_width` calibration still to do)
 2. `urdf/ugv02.urdf.xacro` + `robot_state_publisher` (`base_footprint → base_link → laser_frame / imu_link / respeaker_link`)
-3. `hardware.launch.py`: driver, power monitor, robot_state_publisher and `rplidar_ros`, plus udev symlinks `/dev/ugv_esp32` and `/dev/rplidar`. Match by serial number, because both may be CP210x devices.
+3. Add robot_state_publisher to `rover.launch.py` once the URDF exists. The lidar and udev names are already done.
 4. `robot_localization` EKF: `/odom/wheel` + `/imu/data_raw` → `/odometry/filtered` and `odom → base_footprint`. Take yaw rate from the gyro.
 5. `slam.launch.py` (slam_toolbox async): map with teleop, then save the map from the workstation.
 6. `navigation.launch.py` (Nav2: NavFn/Theta*, DWB/RPP, collision monitor, velocity smoother)
-7. `ugv02_audio`: ReSpeaker DOA/VAD and `/tts/say`
+7. ~~`ugv02_audio`: ReSpeaker DOA/VAD and `/tts/say`~~ (done and tested on hardware; `/audio/raw` streaming and calibrating `doa_offset_deg` still to do)
 
 ## Networking
 
