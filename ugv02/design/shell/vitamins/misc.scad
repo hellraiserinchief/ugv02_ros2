@@ -1,0 +1,75 @@
+// Simple bought-in parts. Each one is modelled at its origin; the module
+// comment says where that origin sits.
+
+// LiFePO4 pack lying flat. User spec is 75 h × 155 w × 45 d; lying flat its
+// footprint is 155 × 75 and it stands 45 tall. Origin: bottom centre.
+batt_dims = [155, 75, 45];
+module lifepo4() {
+    color([0.2, 0.35, 0.6]) translate([-batt_dims[0] / 2, -batt_dims[1] / 2, 0]) cube(batt_dims);
+}
+
+// 2.5" SATA SSD (SFF-8201): 100 × 69.85 × 7. Bottom M3 holes are 14 and 90.6
+// from the connector end and 61.72 apart. Origin: bottom centre, connector at −X.
+ssd_dims = [100, 69.85, 7];
+ssd_holes = [for (x = [14, 90.6], y = [-61.72 / 2, 61.72 / 2]) [x - 50, y]];
+module ssd() {
+    color([0.15, 0.15, 0.17]) translate([-50, -ssd_dims[1] / 2, 0]) cube(ssd_dims);
+}
+
+// 50 mm full-range driver: square frame 53 × 53 with 4 holes on a 44.5 square,
+// Ø48 cone, 28 deep behind the flange. Origin: flange face centre, cone facing +Z.
+spk_frame = 53; spk_hole_sq = 44.5; spk_depth = 28; spk_cone = 48;
+module speaker50() {
+    color([0.1, 0.1, 0.1]) {
+        translate([-spk_frame / 2, -spk_frame / 2, -2]) cube([spk_frame, spk_frame, 2]);
+        translate([0, 0, -spk_depth]) cylinder(d1 = 30, d2 = 44, h = spk_depth - 2);
+    }
+}
+
+// 40 × 40 × 10 fan, holes 32 apart. Origin: centre, air flows toward +Z.
+module fan40() {
+    color([0.12, 0.12, 0.12]) difference() {
+        translate([-20, -20, 0]) cube([40, 40, 10]);
+        translate([0, 0, -1]) cylinder(d = 37, h = 12);
+    }
+}
+fan40_holes = [for (x = [-16, 16], y = [-16, 16]) [x, y]];
+
+// 22 mm E-stop: Ø40 mushroom head, 30 above the panel, ~50 body below.
+// Origin: panel outer face, +Z outward.
+estop_hole = 22.5;
+estop_depth = 30;   // one NC contact block; two stacked blocks are ~45 and won't clear the heatsink
+module estop22() {
+    color("red") translate([0, 0, 8]) cylinder(d = 40, h = 22);
+    color("yellow") cylinder(d = 32, h = 8);
+    color("silver") translate([0, 0, -6]) cylinder(d = 22, h = 6);              // threaded bushing
+    color([0.2, 0.2, 0.2]) translate([-16, -16, -6 - estop_depth]) cube([32, 32, estop_depth]);
+}
+
+// 16 mm momentary panel button. Origin: panel outer face.
+btn16_hole = 16.2;
+module button16() {
+    color("silver") cylinder(d = 18, h = 2);
+    color([0.2, 0.2, 0.2]) translate([0, 0, -25]) cylinder(d = 16, h = 25);
+}
+
+// RP-SMA bulkhead (1/4-36 UNS thread)
+rpsma_hole = 6.6;
+// Swivel whip antenna, folded upward. Origin: panel outer face, +Z outward
+// along the bulkhead axis; the whip is folded upward (local +X once mounted on the rear wall).
+module rpsma(len = 105, lean = 0) {   // lean: whip tilt toward local ±Y (deg)
+    color("gold") { cylinder(d = 6.3, h = 9); translate([0, 0, -12]) cylinder(d = 6.3, h = 12); }
+    color([0.1, 0.1, 0.1]) translate([0, 0, 14]) { sphere(d = 10); rotate([0, 0, lean]) rotate([0, 90, 0]) cylinder(d = 9, h = len); }
+}
+
+// 0.96"/1.3" I²C OLED module: PCB 27.3 × 27.8 (0.96") with holes on a 23.3 × 23.8
+// pattern; visible area 22 × 11 for the 0.96" and 30 × 15 for the 1.3".
+// Origin: PCB front centre, glass facing +Z.
+oled_pcb = [27.3, 27.8]; oled_holes = [23.3, 23.8]; oled_window = [24, 13];
+module oled096() {
+    color([0, 0.3, 0.6]) translate([-oled_pcb[0] / 2, -oled_pcb[1] / 2, -1.6]) cube([oled_pcb[0], oled_pcb[1], 1.6]);
+    color("black") translate([-13, -7, 0]) cube([26, 14, 1.5]);
+}
+
+// Buck converter (XL4015-sized board): 51 × 26 × 14
+module buck() { color([0.1, 0.4, 0.15]) translate([-25.5, -13, 0]) cube([51, 26, 14]); }

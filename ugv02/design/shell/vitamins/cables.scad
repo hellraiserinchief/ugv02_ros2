@@ -1,0 +1,82 @@
+// Cable runs, drawn as thin tubes through waypoints (deck frame). They aren't
+// printed; they document the intended routing and show up in the renders.
+//
+//   red     battery / switched power        blue    USB
+//   yellow  low-voltage signals (I²C, buttons, fan)
+//   green   audio                           purple  SATA
+//   orange  rover wiring relocated from the deck (switch, charge, OLED, antenna)
+//   gold    RF coax pigtails
+//
+// "raceway" = the 10 mm gap between the deck plate (z 0) and the floor (z 10),
+// reached through the floor pass-holes.
+
+C_PWR = [0.85, 0.1, 0.1]; C_USB = [0.15, 0.35, 0.95]; C_SIG = [0.95, 0.8, 0.1];
+C_AUD = [0.1, 0.75, 0.3];  C_SATA = [0.6, 0.2, 0.8];  C_ROV = [1, 0.5, 0.05]; C_RF = [0.85, 0.7, 0.2];
+
+// floor pass-holes into the raceway: [x, y, w(x), h(y)]
+floor_passes = [
+    [-104, 0, 8, 56],     // rear: under the rear tower notch (deck I/O wiring, power)
+    [79, 40, 10, 8],      // nose-left: power up to the buck converter
+    [60, 56, 10, 8],      // left: left speaker lead from the amp
+    [-80, -60, 10, 8],    // right-rear: amp → left speaker via the raceway
+];
+
+// [name, colour, diameter, waypoints, note]
+// Rev 2 layout: TX2 PCB at z 72, I/O edge on the left (Y ≈ 81). Battery left of centre,
+// SSD on the battery hoops, hub flat on the right floor (A ports −Y, input +Y), amp on the
+// hub lid, lidar sunk in a well at the rear, Kinect bar across the nose.
+cables = [
+    ["battery → E-stop (NC) → TX2 DC jack", C_PWR, 5,
+        [[-85, 40, 50], [-94, 30, 60], [-94, 20, 90], [-62, estop_c[1], estop_c[2]], [-66, 6, 100],
+         [-70, 89, 92], [60, 90, 86], [73.5, 89, 80]],
+        "5.5×2.5 RIGHT-ANGLE barrel plug at the TX2 (left edge). Fuse + XT60 at the battery."],
+    ["switched power → buck (nose) via raceway", C_PWR, 5,
+        [[-94, 30, 60], [-104, 20, 30], [-104, 20, 5], [-60, 40, 5], [79, 40, 5], [79, 40, 20], [86, 25, 22]],
+        "under the floor; up through the nose-left pass-hole"],
+    ["buck 5 V → hub DC in", C_PWR, 3.5, [[86, -25, 22], [70, -26, 24], [40, -26, 24]], "the hub's input face is +Y"],
+    ["buck 5 V → amp (hub lid)", C_PWR, 3, [[86, -25, 22], [64, -40, 44], [56, -51, 44]], ""],
+    ["buck 12 V boost → Kinect", C_PWR, 3, [[86, 25, 22], [100, 30, 40], [104, 40, 52]], "5 V→12 V boost module beside the buck"],
+    ["TX2 USB3 → hub USB-B in", C_USB, 5,
+        [[15.5, 89, 78], [15, 90, 60], [10, 60, 30], [20, -10, 22], [30, -26, 22]], "USB-A DOWN-angle plug; down past the battery's front"],
+    ["hub → RPLidar (well)", C_USB, 4.5,
+        [[10, -75, 24], [-40, -80, 40], [-100, -30, 60], [-108, 35, 100], [-108, 35, 124], [-140, 38, 128]],
+        "up behind the TX2 rear edge to the well's cable hole; the 7-pin ribbon runs forward beside the lidar base"],
+    ["hub → ESP32 driver board (under the deck)", C_USB, 4.5,
+        [[20, -75, 24], [0, -86, 30], [-80, -60, 14], [-80, -60, 5], [30, 0, 5], [40, 0, -8]],
+        "down the right-rear pass-hole, along the raceway, through the driver-board access hole"],
+    ["hub → Kinect USB", C_USB, 4.5, [[50, -75, 24], [80, -70, 30], [100, -40, 50], [104, -40, 56]], ""],
+    ["hub → ReSpeaker (canopy)", C_USB, 4.5,
+        [[40, -75, 24], [60, -90, 60], [40, -92, 92], [30, -60, 118], [18, -6, 128], [18, 0, 136]],
+        "the canopy lifts off: leave a ~15 cm service loop or use an inline USB joint"],
+    ["ReSpeaker 3.5 mm out → amp", C_AUD, 3.5,
+        [[14, -8, 140], [20, -10, 130], [30, -62, 116], [50, -90, 70], [56, -60, 44]], "service loop as above"],
+    ["amp → right speaker", C_AUD, 2.5, [[46, -51, 44], [0, -70, 46], [-45, -84, 48]], ""],
+    ["amp → left speaker (raceway)", C_AUD, 2.5,
+        [[46, -51, 42], [-70, -70, 30], [-80, -60, 5], [60, 56, 5], [60, 56, 20], [0, 80, 40], [-10, 84, 48]], ""],
+    ["SSD → TX2 SATA", C_SATA, 6,
+        [[-57.5, 22.5, 66], [-70, 50, 66], [-80, 84, 70], [-60, 84, 80]],
+        "carrier SATA port position not confirmed; round the carrier's left-rear corner"],
+    ["TX2 J21 → 40 mm fan (5 V)", C_SIG, 2.5, [[33, -86, 80], [50, -40, 84], [60, 28, 90]], "or the hub's 5 V"],
+    ["TX2 J21 I²C → TX2 OLED (rear)", C_SIG, 2.5,
+        [[33, -86, 80], [0, -90, 84], [-84, -90, 88], [-96, -46, 84], [-100, -20, 70], [-110, 10, 64], [-114, 18, 60]], ""],
+    ["TX2 power button (rear) → S4", C_SIG, 2.5,
+        [[-30.6, -82, 80], [-60, -90, 84], [-96, -60, 80], [-108, -12, 40], [-114, -12, 30]], "in parallel with S4"],
+    ["rover switch / charge / OLED / antenna (relocated)", C_ROV, 5,
+        [[deck_io_x, 0, -10], [deck_io_x, 0, 5], [-104, 0, 5], [-104, 0, 25], [-112, 0, 40]], "~10 cm extension for the OLED"],
+    ["TX2 Wi-Fi pigtails (×2)", C_RF, 3,
+        [[52, 86, 82], [-60, 90, 84], [-96, 60, 80], [-104, 50, 40], [-114, 46, 26]], "RP-SMA, ~30 cm; the second one crosses to the right bulkhead hole"],
+];
+
+module cable(pts, d) {
+    for (i = [0 : len(pts) - 2]) hull() {
+        translate(pts[i]) sphere(d = d, $fn = 8);
+        translate(pts[i + 1]) sphere(d = d, $fn = 8);
+    }
+}
+function _at(s, t, i) = len([for (k = [0 : len(t) - 1]) if (s[i + k] != t[k]) 1]) == 0;
+function contains(s, t) = len([for (i = [0 : max(0, len(s) - len(t))]) if (_at(s, t, i)) 1]) > 0;
+module cables_all() {
+    for (c = cables) if (with_kinect || !contains(c[0], "Kinect")) color(c[1]) cable(c[3], c[2]);
+}
+
+module pam8403() { color([0.1, 0.3, 0.6]) translate([-12.5, -10, 0]) cube([25, 20, 5]); }

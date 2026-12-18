@@ -1,0 +1,518 @@
+// Bolted structure: everything that carries load or sets a sensor pose.
+// All modules are modelled in deck coordinates, as assembled.
+
+// ================================================================ layout (deck frame)
+batt_c   = [-7.5, 22.5];                // LiFePO4 centre; spans X −85..70, Y −15..60 (left of centre)
+hub_c    = [34, -51];                   // USB hub flat on the right floor (A ports face −Y, input faces the battery)
+ssd_c    = batt_c;                      // SSD flat on the hoop bridges, on top of the battery
+hoop_xs  = [for (i = [0, 2]) ssd_c[0] + ssd_holes[i][0]];   // hoops under the SSD's bottom screw lines
+hoop_w   = 16;  hoop_t = 3;
+hoop_top = floor_top + batt_dims[2] + 0.5 + hoop_t;  // SSD seat (z 62.5; the TX2 PCB is at 72)
+buck_c   = [86, 0];                     // buck converter in the nose, long axis along Y
+spk_xs   = [-10, -45.5];                // speaker X [left, right]; the right one sits behind the hub
+spk_z    = 49;                          // speaker centre on the lower chine facet
+function spk_x(s) = s > 0 ? spk_xs[0] : spk_xs[1];
+fan_c    = [66, 28, 95];                // 40 mm intake fan centre; blows toward −X over the carrier
+amp_on_hub = [hub_c[0] + 22, hub_c[1], floor_top + hub_body[2]];   // PAM8403 taped to the hub lid
+// Sunken lidar: it sits in a well whose floor clears the TX2 heatsink. The axis is set back so
+// the base clears the heatsink fan intake; the tail overhangs the rear wall (~32 mm).
+lidar_xc = -88;
+lidar_mount_z = tx2_top_z + tx2_sink_h + 9;   // ≈ 127.6 (2 mm bosses on a 3 mm floor, 4+ mm over the heatsink)
+well_floor = [lidar_mount_z - 2 - 3, lidar_mount_z - 2];
+well_rim_z = sh_top_z + 2;
+estop_c  = [-98, -16, 98];              // E-stop plate face (head points −X); offset right to leave the TX2 USB3 plug clear
+mast_x   = [-97, -90];                  // mast legs X span (just behind the TX2 rear edge)
+beam_x   = [-97, -88];                  // top beam X span
+beam_top = well_floor[0] - 0.5;         // the lidar well bolts straight onto the beam
+beam_h   = 8;
+mast_y   = 38;
+well_bolt_y = [-22, 22];
+tower_d  = 10;
+floor_x  = [-107, 86];
+floor_wire_hole = [[-108, -100], [-28, 28]];
+drv_access = [[33, 70], [-30, 30]];   // over the deck cut-out in front of the ESP32 driver board   // behind the mast: deck I/O wires → rear bulkhead
+floor_split = -12;          // each floor half is two pieces (bed limit); joined by an X-splice strap underneath
+xsplice_bolts = [for (dx = [-6, 6], y = [30, 70]) [floor_split + dx, y]];
+splice_x = [-80, -30, 20];   // the strap stops short of the driver-board access hole
+tie_slots = [[-60, 53, 0], [-20, 53, 0], [20, 53, 0], [40, -62, 0], [70, 40, 90]];
+splice_dy = 6;
+rail_bolts_x = [-55, 0, 55];
+deck_feet = concat(deck_m3_holes, deck_pi_grid);
+
+io_items = [ // [type, Y, Z] on the rear bulkhead (Y as seen in deck frame)
+    ["oled096", 18, 60], ["oled091", -18, 66],
+    ["switch", 20, 30], ["dc", 4, 30], ["button", -14, 30],
+    // antennas low on the bulkhead so the upright whips stay below the lidar scan plane
+    ["rpsma", 46, 26], ["rpsma", -46, 26], ["sma", 46, 46]];
+bulk_y = 52;  bulk_z = [floor_top, 78];  bulk_t = 4;
+
+// The speaker sits on the lower chine facet, which runs from (base_w, base) to (chine_w, chine)
+spk_ang = atan2(sh_chine_w - sh_base_w, sh_chine_z - sh_base_z);   // lean from vertical
+function lower_facet_y(z) = sh_base_w + (z - sh_base_z) * tan(spk_ang);
+module at_speaker(s) {   // s = +1 left / −1 right; +Z = cone axis, pointing out of the shell
+    translate([spk_x(s), s * (lower_facet_y(spk_z) - skin - 1.2 - 2), spk_z])
+        rotate([0, 0, s > 0 ? 0 : 180]) rotate([-90 - spk_ang, 0, 0]) children();
+}
+
+// ================================================================ helpers
+module nut_from_below(p, h = 4) {   // M3 through a plate (z0 = p[2]) with a hex pocket underneath
+    translate([p[0], p[1], p[2] - 1]) cylinder(d = m3_clear, h = h + 2);
+    translate([p[0], p[1], p[2] - eps]) hex(m3_nut_af, m3_nut_h);
+}
+module rib_tri(a, b, h, t = 3) {   // triangular gusset from point a (base) toward b, height h
+    hull() { translate(a) cube([t, t, h]); translate(b) cube([t, t, 0.01]); }
+}
+
+// Hook points: each panel has tongues at its bottom edge that go through windows
+// in the floor lip (tilt the panel in, tongues first, then swing it upright).
+// They replace the old base magnets.
+function hook_pt(x, s) = ray_to_margin([x, 0, floor_top + 2], [0, s, 0], skin + fit + lip_w / 2);
+hooks_front = [for (s = [-1, 1]) ray_to_margin([96, s * 30, floor_top + 2], [1, 0, 0], skin + fit + lip_w / 2)];
+hooks_left  = [for (x = [-50, 0, 50]) hook_pt(x, 1)];
+hooks_right = [for (x = [-50, 0, 50]) hook_pt(x, -1)];
+function hooks_for(panel) =
+    panel == "left_r"  ? [for (p = hooks_left)  if (p[0] < seam_mid_x) p]
+  : panel == "left_f"  ? [for (p = hooks_left)  if (p[0] >= seam_mid_x) p]
+  : panel == "right_r" ? [for (p = hooks_right) if (p[0] < seam_mid_x) p]
+  : panel == "right_f" ? [for (p = hooks_right) if (p[0] >= seam_mid_x) p]
+  : panel == "front_l" ? [for (p = hooks_front) if (p[1] > 0) p]
+  : panel == "front_r" ? [for (p = hooks_front) if (p[1] < 0) p]
+  : [];
+// the band between the skin's inner face and just inside the lip
+module lip_band(t0, t1, z0, z1) {
+    intersection() {
+        difference() {
+            polytope(shell_planes(), t0, keep = [0]);
+            polytope(shell_planes(), t1, keep = [0]);
+        }
+        translate([-RR, -RR, z0]) cube([2 * RR, 2 * RR, z1 - z0]);
+    }
+}
+module hook_windows(pts) {   // negative: windows through the lip
+    for (p = pts) intersection() {
+        lip_band(skin + fit - 1, skin + fit + lip_w + 1, floor_top - 1, floor_top + hook_h + 0.6);
+        translate([p[0], p[1], 0]) cylinder(d = hook_w + 2 * fit, h = 100);
+    }
+}
+module hook_tongues(pts) {   // positive, on the panel: from its skin through the lip window
+    for (p = pts) intersection() {
+        lip_band(skin - 1, skin + fit + lip_w + hook_reach, floor_top + 0.3, floor_top + 0.3 + hook_h);
+        translate([p[0], p[1], 0]) cylinder(d = hook_w, h = 100);
+    }
+}
+
+module floor_lip() {
+    intersection() {
+        difference() {
+            polytope(shell_planes(), skin + fit, keep = [0]);
+            polytope(shell_planes(), skin + fit + lip_w, keep = [0]);
+        }
+        translate([-RR, -RR, floor_top - eps]) cube([2 * RR, 2 * RR, lip_h + eps]);
+    }
+}
+// ================================================================ floor halves
+// Floor plate at z 10..14 resting on the side rails. It carries the TX2 towers,
+// panel lip + magnets, and the screw points for battery hoops, hub, buck,
+// speaker pods and the rear tower.
+module floor_outline_2d(s) {
+    intersection() {
+        // footprint of the shell grown by 18 mm, so the floor covers the rail T-nut line
+        shell_section(floor_top + 0.5, 18);
+        translate([floor_x[0], s > 0 ? 0 : -RR]) square([floor_x[1] - floor_x[0], RR]);
+    }
+}
+
+function in_battery(p) = abs(p[0] - batt_c[0]) < batt_dims[0] / 2 + 1 && abs(p[1] - batt_c[1]) < batt_dims[1] / 2 + 1;
+function in_hub(p) = abs(p[0] - hub_c[0]) < hub_flange[0] / 2 + 1 && abs(p[1] - hub_c[1]) < hub_flange[1] / 2 + 1;
+function towers_for(s) = [for (h = tx2_holes) if (sign(h[1]) == s) h];
+
+module floor_half(s) {   // s = +1 left, −1 right
+    difference() {
+        union() {
+            translate([0, 0, floor_z0]) linear_extrude(floor_t) floor_outline_2d(s);
+            // panel lip and magnet posts on this half
+            intersection() {
+                floor_lip();
+                translate([floor_x[0], s > 0 ? 0 : -RR, 0]) cube([floor_x[1] - floor_x[0], RR, 100]);
+            }
+            // TX2 towers (gussets clipped to stay inside the shell)
+            intersection() {
+            polytope(shell_planes(), skin + 0.5, keep = [0]);
+            for (h = towers_for(s)) translate([h[0], h[1], floor_top - eps]) {
+                cylinder(d = tower_d, h = tx2_pcb_z - floor_top + eps);
+                // gussets only along ±Y, and none pointing into the battery or under the hub
+                for (a = [90, 270]) if (!in_battery([h[0] + 13 * cos(a), h[1] + 13 * sin(a)]) && !in_hub([h[0] + 13 * cos(a), h[1] + 13 * sin(a)])) rotate(a) hull() {
+                    translate([0, -1.5, 0]) cube([tower_d / 2 + 7, 3, 0.01]);
+                    translate([0, -1.5, 0]) cube([tower_d / 2, 3, 30]);
+                }
+            }
+            }
+        }
+        // rail T-nut bolts: M3 × 8 into 20-series drop-in nuts; head counterbore
+        for (x = rail_bolts_x) translate([x, s * rail_y, floor_z0]) {
+            translate([0, 0, -1]) cylinder(d = m3_clear, h = floor_t + 2);
+            translate([0, 0, floor_t - 2.6]) cylinder(d = m3_head_d + 0.6, h = 3);
+        }
+        // deck feet: optional M3 through to the deck plate
+        for (p = deck_feet) if (sign(p[1]) == s) translate([p[0], p[1], -1]) cylinder(d = m3_clear, h = floor_top + 2);
+        // TX2 tower bolt + side-entry nut 10 below the top
+        for (h = towers_for(s)) translate([h[0], h[1], tx2_pcb_z - 10]) {
+            translate([0, 0, -20]) cylinder(d = m3_clear, h = 31);
+            rotate([0, 0, s > 0 ? 0 : 180]) translate([0, 0, 0]) {
+                hex(m3_nut_af, m3_nut_h);
+                translate([0, -m3_nut_af / 2, 0]) cube([10, m3_nut_af, m3_nut_h]);
+            }
+        }
+        // splice: a strap underneath, bolts up through it, nuts sunk flush in the floor top
+        for (x = splice_x) translate([x, s * splice_dy, floor_z0 - 1]) {
+            cylinder(d = m3_clear, h = floor_t + 2);
+            translate([0, 0, floor_t + 1 - m3_nut_h]) hex(m3_nut_af, m3_nut_h + 1);
+        }
+        // front rabbet: the front frame's tongue slides in under here
+        translate([floor_x[1] - 12, -41, floor_z0 - 1]) cube([13, 82, 1 + 2]);
+        // access hole over the deck window where the UGV02 driver board's USB-C ports face
+        // (lift the battery to reach the board; cables drop into the raceway here)
+        translate([drv_access[0][0], drv_access[1][0], 0]) linear_extrude(30)
+            offset(r = 4) offset(delta = -4) square([drv_access[0][1] - drv_access[0][0], drv_access[1][1] - drv_access[1][0]]);
+        // pass-holes into the under-floor raceway (see vitamins/cables.scad)
+        for (p = floor_passes) translate([p[0] - p[2] / 2, p[1] - p[3] / 2, 0]) cube([p[2], p[3], 30]);
+        // zip-tie slot pairs along the main runs
+        for (t = tie_slots) translate([t[0], t[1], 0]) rotate(t[2]) for (dy = [-4, 4])
+            translate([-1, dy - 1.75, 0]) cube([2, 3.5, 30]);
+
+        // screw points with nuts underneath: hoops, hub, buck, pods, rear tower, front frame
+        for (p = floor_screw_points()) if (sign(p[1]) == s || p[1] == 0) nut_from_below([p[0], p[1], floor_z0]);
+        hook_windows(s > 0 ? hooks_left : hooks_right);
+        // X-splice strap bolts (nuts flush in the floor top)
+        for (b = xsplice_bolts) translate([b[0], s * b[1], floor_z0 - 1]) {
+            cylinder(d = m3_clear, h = floor_t + 2);
+            translate([0, 0, floor_t + 1 - m3_nut_h]) hex(m3_nut_af, m3_nut_h + 1);
+        }
+        if (hex_lighten) translate([0, 0, floor_z0 - 1]) linear_extrude(floor_t + 2) floor_hex_2d(s);
+    }
+}
+
+// One floor half → two printable pieces either side of floor_split
+module floor_piece(s, pc) {
+    intersection() {
+        floor_half(s);
+        translate([pc == "r" ? -RR : floor_split, -RR, -RR]) cube([RR, 2 * RR, 2 * RR]);
+    }
+}
+module xsplice_strap(s = 1) {   // under the floor split, z 7..10 (one per side)
+    difference() {
+        translate([floor_split - 11, s > 0 ? 16 : -84, floor_z0 - 3]) cube([22, 68, 3]);
+        for (b = xsplice_bolts) translate([b[0], s * b[1], 0]) {
+            cylinder(d = m3_clear, h = 20);
+            translate([0, 0, floor_z0 - 3 - 1]) cylinder(d = m3_head_d + 0.6, h = 1 + 1.5);
+        }
+    }
+}
+
+// ---------------------------------------------------------------- hex lightening
+module hex_grid_2d(x0, x1, y0, y1, af = hex_af, web = hex_web) {
+    p = af + web; r = af / 2 / cos(30);
+    for (i = [floor(x0 / (p * cos(30))) : ceil(x1 / (p * cos(30)))],
+         j = [floor(y0 / p) - 1 : ceil(y1 / p) + 1])
+        translate([i * p * cos(30), j * p + (i % 2 == 0 ? 0 : p / 2)]) rotate(30) circle(r = r, $fn = 6);
+}
+module floor_hex_2d(s) {
+    difference() {
+        intersection() {
+            hex_grid_2d(floor_x[0], floor_x[1], s > 0 ? 0 : -120, s > 0 ? 120 : 0);
+            offset(delta = -hex_border) floor_outline_2d(s);
+            shell_section(floor_top + 0.5, -(skin + fit + lip_w + hex_border));   // stay inside the lip
+        }
+        // solid rings and bands
+        for (p = concat(floor_screw_points(), deck_feet, [for (x = rail_bolts_x) [x, s * rail_y]],
+                        [for (b = xsplice_bolts) [b[0], s * b[1]]], [for (x = splice_x) [x, s * splice_dy]],
+                        [for (t = tie_slots) [t[0], t[1]]]))
+            translate(p) circle(r = 7.5);
+        for (h = towers_for(s)) translate(h) circle(r = 16);
+        translate([floor_split - hex_border, -RR]) square([2 * hex_border, 2 * RR]);       // piece joint
+        translate([-RR, -splice_dy - 9]) square([2 * RR, 2 * (splice_dy + 9)]);           // centre splice
+        translate([floor_x[1] - 14, -45]) square([30, 90]);                               // front rabbet
+        translate([-RR, -RR]) square([RR - 82, 2 * RR]);                                   // rear tower foot
+        translate([drv_access[0][0] - 4, drv_access[1][0] - 4]) square([drv_access[0][1] - drv_access[0][0] + 8, drv_access[1][1] - drv_access[1][0] + 8]);
+        for (p = floor_passes) translate([p[0] - p[2] / 2 - 4, p[1] - p[3] / 2 - 4]) square([p[2] + 8, p[3] + 8]);
+    }
+}
+
+function floor_screw_points() = concat(
+    [for (x = hoop_xs, y = [batt_c[1] - batt_dims[1] / 2 - hoop_t - 5, batt_c[1] + batt_dims[1] / 2 + hoop_t + 5]) [x, y]],
+    [for (h = hub_slots) [hub_c[0] + h[0], hub_c[1] + h[1]]],
+    [for (s = [-1, 1], dx = [-14, 14]) [spk_x(s) + dx, s * 70]],
+    [for (s = [-1, 1], x = rt_screw_x) [x, s * 46]],
+    [for (s = [-1, 1]) [80, s * 30]]
+);
+
+// ================================================================ small parts
+module deck_spacer() {   // floor/front frame → deck plate, 10 tall (optional M3 through)
+    difference() { cylinder(d = 10, h = floor_z0); translate([0, 0, -1]) cylinder(d = m3_clear, h = floor_z0 + 2); }
+}
+module splice_strap() {   // under the floor seam, z 7..10
+    difference() {
+        translate([splice_x[0] - 10, -splice_dy - 7, floor_z0 - 3]) cube([splice_x[2] - splice_x[0] + 20, 2 * splice_dy + 14, 3]);
+        for (x = splice_x, s = [-1, 1]) translate([x, s * splice_dy, 0]) {
+            cylinder(d = m3_clear, h = 20);
+            translate([0, 0, floor_z0 - 3 - 1]) cylinder(d = m3_head_d + 0.6, h = 1 + 1.5);
+        }
+    }
+}
+
+// ================================================================ front frame
+// A chevron plate under the nose. It carries the front panel lip/magnets, rests
+// on the deck through feet, and laps under the floor halves.
+module front_frame() {
+    difference() {
+        union() {
+            intersection() {
+                union() {
+                    translate([0, 0, floor_z0]) linear_extrude(floor_t)
+                        intersection() {
+                            shell_section(floor_top + 0.5, -(skin + fit));
+                            translate([floor_x[1], -RR]) square([RR, 2 * RR]);
+                        }
+                    floor_lip();
+                }
+                translate([floor_x[1], -RR, 0]) cube([RR, 2 * RR, 100]);
+            }
+            // tongue into the floor halves' front rabbet (z 10..12)
+            translate([floor_x[1] - 12 + fit, -40, floor_z0]) cube([12 + 2, 80, 2]);
+        }
+        for (s = [-1, 1]) translate([80, s * 30, -5]) cylinder(d = m3_clear, h = 30);
+        for (s = [-1, 1]) nut_from_below([105, s * (kinect_up_y[0] + kinect_up_y[1]) / 2, floor_z0]);   // Kinect bracket feet
+        for (y = [-40, 0, 40]) translate([floor_x[1] + 8, y, -1]) cylinder(d = m3_clear, h = 30);   // deck spacers
+        for (y = [-22, 22]) translate([buck_c[0], buck_c[1] + y, floor_z0 - 1]) cylinder(d = m3_tap, h = 10);   // buck board (self-tap)
+        hook_windows(hooks_front);
+    }
+}
+
+// ================================================================ rear tower
+// One stiff part: the rear I/O bulkhead (flush with the shell's rear wall), the
+// lidar mast legs, top beam, necks for the turret, and the E-stop plate.
+rt_x0 = sh_tail_x;                 // bulkhead outer face
+rt_screw_x = [-103, -91];          // rear tower foot → floor screws (Y ±46)
+module io_cut(t, h = 20) {         // panel cut-outs, drilled along +X from the outer face
+    if (t == "switch")  rotate([0, 90, 0]) cylinder(d = deck_io[0][1], h = h, center = true);
+    if (t == "dc")      rotate([0, 90, 0]) cylinder(d = deck_io[1][1], h = h, center = true);
+    if (t == "sma")     rotate([0, 90, 0]) cylinder(d = 6.6, h = h, center = true);
+    if (t == "rpsma")   rotate([0, 90, 0]) cylinder(d = rpsma_hole, h = h, center = true);
+    if (t == "button")  rotate([0, 90, 0]) cylinder(d = btn16_hole, h = h, center = true);
+    if (t == "oled096") {
+        cube([h, oled_window[0], oled_window[1]], center = true);
+        for (y = [-1, 1], z = [-1, 1]) translate([0, y * oled_holes[0] / 2, z * oled_holes[1] / 2])
+            rotate([0, 90, 0]) cylinder(d = 2.5, h = h, center = true);
+    }
+    if (t == "oled091") {
+        cube([h, 26, 8], center = true);
+        for (y = [-1, 1]) translate([0, y * 16, 0]) rotate([0, 90, 0]) cylinder(d = 2.2, h = h, center = true);
+    }
+}
+
+module rear_tower() {
+    beam_z = [beam_top - beam_h, beam_top];
+    difference() {
+        union() {
+            // bulkhead plate, flush with the rear wall
+            translate([rt_x0, -bulk_y, bulk_z[0]]) cube([bulk_t, 2 * bulk_y, bulk_z[1] - bulk_z[0]]);
+            // foot on the floor
+            intersection() {   // stays inside the floor lip at the tail chamfers
+                translate([rt_x0, -bulk_y, floor_top]) cube([mast_x[1] + 5 - rt_x0, 2 * bulk_y, 4]);
+                polytope(shell_planes(), skin + fit + lip_w + 0.3, keep = [0]);
+            }
+            // side webs (bulkhead ↔ mast)
+            for (s = [-1, 1]) translate([rt_x0, s > 0 ? mast_y - 4.5 : -mast_y + 1.5, floor_top])
+                cube([mast_x[1] - rt_x0, 3, bulk_z[1] - floor_top]);
+            // mast legs
+            for (s = [-1, 1]) translate([mast_x[0], s * mast_y - 4.5, floor_top])
+                cube([mast_x[1] - mast_x[0], 9, beam_z[1] - floor_top]);
+            // top beam
+            translate([beam_x[0], -mast_y - 4.5, beam_z[0]]) cube([beam_x[1] - beam_x[0], 2 * mast_y + 9, beam_z[1] - beam_z[0]]);
+            // leg gussets back to the bulkhead
+            for (s = [-1, 1]) translate([0, s * mast_y - 1.5, 0])
+                hull() {
+                    translate([rt_x0 + bulk_t, 0, bulk_z[1] - 1]) cube([0.01, 3, 1]);
+                    translate([mast_x[0], 0, bulk_z[1] + 22]) cube([0.01, 3, 1]);
+                    translate([mast_x[0], 0, bulk_z[1] - 1]) cube([0.01, 3, 1]);
+                }
+            // E-stop plate hanging under the beam, face at estop_c.x
+            translate([estop_c[0], estop_c[1] - 20, estop_c[2] - 20]) cube([3.5, 40, beam_z[0] + 2 - (estop_c[2] - 20)]);
+            // side gussets: plate ↔ beam, sloped 45° so they print without support
+            for (s = [-1, 1]) translate([0, estop_c[1] + s * 20 - (s > 0 ? 3 : 0), 0]) hull() {
+                translate([estop_c[0], 0, estop_c[2] - 20]) cube([3.5, 3, beam_z[0] + 2 - (estop_c[2] - 20)]);
+                translate([beam_x[0], 0, beam_z[0] - 6]) cube([beam_x[1] - beam_x[0], 3, 6 + 2]);
+            }
+            // 45° struts from the plate's lower corners out to the legs
+            for (s = [-1, 1]) hull() {
+                yc = estop_c[1] + s * 20; yl = s * (mast_y - 4.5);
+                translate([estop_c[0], yc - 1.5, estop_c[2] - 20]) cube([3.5, 3, 3]);
+                translate([estop_c[0], yl - 1.5, estop_c[2] - 20 - abs(yl - yc)]) cube([mast_x[1] - estop_c[0], 3, 3]);
+            }
+        }
+        // I/O cut-outs
+        for (it = io_items) translate([rt_x0 + bulk_t / 2, it[1], it[2]]) io_cut(it[0], bulk_t + 2);
+        // E-stop hole with anti-rotation notch
+        translate([estop_c[0] - 1, estop_c[1], estop_c[2]]) rotate([0, 90, 0]) {
+            cylinder(d = estop_hole, h = 6);
+            translate([estop_hole / 2 - 1, -1.6, 0]) cube([3, 3.2, 6]);
+        }
+        // lidar-well bolts into the beam, side-entry nut traps 4 below the beam top
+        for (y = well_bolt_y) translate([(beam_x[0] + beam_x[1]) / 2, y, beam_z[1]]) {
+            translate([0, 0, -beam_h - 1]) cylinder(d = m3_clear, h = beam_h + 2);
+            translate([0, 0, -4 - m3_nut_h / 2]) { rotate(30) hex(m3_nut_af, m3_nut_h); translate([0, -m3_nut_af / 2, 0]) cube([10, m3_nut_af, m3_nut_h]); }
+        }
+        // foot screws to the floor
+        for (s = [-1, 1], x = rt_screw_x) translate([x, s * 46, floor_top - 1]) {
+            cylinder(d = m3_clear, h = 10);
+            translate([0, 0, 5]) cylinder(d = m3_head_d + 0.6, h = 30);
+        }
+        // deck I/O wiring comes up through the floor and this notch in the foot
+        translate([floor_wire_hole[0][0] - 2, floor_wire_hole[1][0], floor_top - 1]) cube([floor_wire_hole[0][1] - floor_wire_hole[0][0] + 4, floor_wire_hole[1][1] - floor_wire_hole[1][0], 10]);
+        // zip-tie slots through the mast legs (lidar USB, OLED, antennas run up/down here)
+        for (s = [-1, 1], z = [50, 90, 130]) translate([mast_x[0] - 1, s * mast_y - 1.75, z]) cube([mast_x[1] - mast_x[0] + 2, 3.5, 2]);
+        // cable pass through the beam for the lidar / E-stop wiring
+        translate([beam_x[0] - 1, -10, beam_z[0] - 1]) cube([beam_x[1] - beam_x[0] + 2, 20, 30]);
+    }
+}
+
+// ================================================================ battery hoops (+ SSD seat)
+module battery_hoop() {   // at origin X; spans the battery in Y
+    y0 = batt_c[1] - batt_dims[1] / 2 - 0.5 - hoop_t;
+    y1 = batt_c[1] + batt_dims[1] / 2 + 0.5;
+    difference() {
+        union() {
+            translate([-hoop_w / 2, y0, floor_top]) cube([hoop_w, hoop_t, hoop_top - floor_top]);
+            translate([-hoop_w / 2, y1, floor_top]) cube([hoop_w, hoop_t, hoop_top - floor_top]);
+            translate([-hoop_w / 2, y0, hoop_top - hoop_t]) cube([hoop_w, y1 + hoop_t - y0, hoop_t]);
+            for (y = [y0 - 8, y1 + hoop_t]) translate([-hoop_w / 2, y, floor_top]) cube([hoop_w, 8, 3]);
+        }
+        for (y = [y0 - 5, y1 + hoop_t + 5]) translate([0, y, floor_top - 1]) cylinder(d = m3_clear, h = 10);
+        // SSD bottom screws (M3 × 4) come up through the bridge from below
+        for (h = [ssd_holes[0], ssd_holes[1]]) translate([0, h[1] + ssd_c[1], hoop_top - hoop_t - 1]) {
+            cylinder(d = m3_clear, h = hoop_t + 2);
+            translate([0, 0, -10]) cylinder(d = m3_head_d + 0.6, h = 10 + 1 - 0.01);
+        }
+    }
+}
+
+// ================================================================ speaker pod
+// A frame plate parallel to the lower chine facet, just inside the skin, with a
+// foot screwed to the floor.
+module speaker_pod(s) {
+    difference() {
+        union() {
+            at_speaker(s) translate([-28, -28, -3]) cube([56, 56, 3]);
+            // foot: from the bottom edge of the frame plate (local +Y points down) to the floor
+            hull() {
+                at_speaker(s) translate([-28, 25, -3]) cube([56, 3, 3]);
+                translate([spk_x(s) - 20, s > 0 ? 62 : -78, floor_top]) cube([40, 16, 3]);
+            }
+        }
+        at_speaker(s) translate([0, 0, -5]) cylinder(d = 48, h = 10);
+        at_speaker(s) for (x = [-1, 1], y = [-1, 1]) translate([x * spk_hole_sq / 2, y * spk_hole_sq / 2, -10])
+            cylinder(d = m3_tap, h = 20);
+        for (dx = [-14, 14]) translate([spk_x(s) + dx, s * 70, floor_top - 1]) {
+            cylinder(d = m3_clear, h = 20);
+            translate([0, 0, 4]) cylinder(d = m3_head_d + 0.6, h = 40);
+        }
+    }
+}
+
+// ================================================================ fan bracket
+// Bolts through the TX2 front-right mounting hole (A1) on top of the carrier and
+// holds the 40 mm intake fan in front of the carrier edge, blowing back over the board.
+fan_anchor = [for (h = tx2_holes) if (h[0] > 0 && h[1] > 0) h][0];   // front-left mounting hole (A2)
+module fan_bracket() {
+    plate_x = fan_c[0] + 5;
+    difference() {
+        union() {
+            translate([plate_x, fan_c[1] - 22, tx2_top_z]) cube([3, 44, fan_c[2] + 22 - tx2_top_z]);
+            hull() {
+                translate([plate_x, fan_c[1] + 16, tx2_top_z]) cube([3, 6, 6]);
+                translate([fan_anchor[0], fan_anchor[1], tx2_top_z]) cylinder(d = 9, h = 4);
+            }
+        }
+        translate([plate_x - 1, fan_c[1], fan_c[2]]) rotate([0, 90, 0]) cylinder(d = 38, h = 6);
+        for (h = fan40_holes) translate([plate_x - 1, fan_c[1] + h[0], fan_c[2] + h[1]]) rotate([0, 90, 0]) cylinder(d = m3_tap, h = 6);
+        translate([fan_anchor[0], fan_anchor[1], tx2_top_z - 1]) cylinder(d = m3_clear, h = 10);
+    }
+}
+
+// ================================================================ lidar well (sunken lidar)
+// A tray that drops through an opening in the plateau and bolts onto the rear-tower
+// beam. The lidar sits on 2 mm bosses inside it, with its scan plane just above the
+// plateau. The tray's tail end overhangs the rear wall.
+lidar_holes_deck = [for (h = lidar_holes) [lidar_xc + h[0], h[1]]];
+well_x = [lidar_xc - (lidar_L - lidar_axis_from_head) - 3, lidar_xc + lidar_axis_from_head + 3];
+well_y = 43;                             // 5 mm side gaps so the tail ribbon can run forward beside the base
+well_cable_hole = [[-112, -104], [30, 40]];   // inside the body, behind the TX2 rear edge
+well_wall = 2.4;
+module lidar_well() {
+    difference() {
+        union() {
+            // floor
+            translate([well_x[0], -well_y, well_floor[0]]) cube([well_x[1] - well_x[0], 2 * well_y, well_floor[1] - well_floor[0]]);
+            // walls with a 45° chamfered rim
+            difference() {
+                hull() {
+                    translate([well_x[0], -well_y, well_floor[0]]) cube([well_x[1] - well_x[0], 2 * well_y, well_rim_z - well_floor[0] - 4]);
+                    translate([well_x[0] + 4, -well_y + 4, well_floor[0]]) cube([well_x[1] - well_x[0] - 8, 2 * well_y - 8, well_rim_z - well_floor[0]]);
+                }
+                translate([well_x[0] + well_wall, -well_y + well_wall, well_floor[1]]) cube([well_x[1] - well_x[0] - 2 * well_wall, 2 * (well_y - well_wall), 50]);
+            }
+            // lidar bosses
+            for (h = lidar_holes_deck) translate([h[0], h[1], well_floor[1] - eps]) cylinder(d = 7, h = lidar_mount_z - well_floor[1] + eps);
+            // pads over the beam bolts
+            for (y = well_bolt_y) translate([(beam_x[0] + beam_x[1]) / 2, y, well_floor[1] - eps]) cylinder(d = 9, h = 2);
+        }
+        // bolts down into the beam (M3 × 12), heads in the floor pads
+        for (y = well_bolt_y) translate([(beam_x[0] + beam_x[1]) / 2, y, well_floor[0] - 1]) cylinder(d = m3_clear, h = 10);
+        // lidar M2.5 screws from below, nuts on top inside the bosses
+        for (h = lidar_holes_deck) translate([h[0], h[1], well_floor[0] - 1]) {
+            cylinder(d = m25_clear, h = 20);
+            translate([0, 0, lidar_mount_z - well_floor[0] + 1 - m25_nut_h]) hex(m25_nut_af, m25_nut_h + 1);
+        }
+        // motor boss + cable exit (the lidar cable leaves at the tail)
+        translate([lidar_xc + lidar_boss_x, 0, well_floor[0] - 1]) cylinder(d = lidar_boss_d + 3, h = 10);
+        // lidar cable hole (the 7-pin ribbon runs forward from the tail connector beside the base)
+        translate([well_cable_hole[0][0], well_cable_hole[1][0], well_floor[0] - 1])
+            cube([well_cable_hole[0][1] - well_cable_hole[0][0], well_cable_hole[1][1] - well_cable_hole[1][0], 10]);
+        // drain/vent slots in the floor
+        for (x = [lidar_xc - 20 : 10 : lidar_xc + 20]) translate([x - 1.5, -12, well_floor[0] - 1]) cube([3, 24, 10]);
+    }
+}
+
+// ================================================================ Kinect lite bracket (nose chin)
+// Two uprights off the front frame carry a shelf. The Kinect bar sits on it across
+// the nose, below the TX2 camera window, and is wider than the body.
+kinect_c = [120, 0, 42];                 // front-centre X of the bar footprint centre, Y, underside z
+kinect_up_y = [12, 20];                  // uprights between the buck converter and the front lip posts
+module kinect_bracket() {
+    shelf = [[kinect_c[0] - kinect_dims[0] / 2, kinect_c[0] + kinect_dims[0] / 2 - 6], 44];
+    difference() {
+        union() {
+            // shelf
+            translate([shelf[0][0], -shelf[1], kinect_c[2] - 3]) cube([shelf[0][1] - shelf[0][0], 2 * shelf[1], 3]);
+            for (s = [-1, 1]) {
+                // upright from the front-frame top to the shelf
+                translate([100, s > 0 ? kinect_up_y[0] : -kinect_up_y[1], floor_top])
+                    cube([6, kinect_up_y[1] - kinect_up_y[0], kinect_c[2] - floor_top]);
+                // foot on the front frame
+                translate([100, s > 0 ? kinect_up_y[0] : -kinect_up_y[1], floor_top]) cube([9, kinect_up_y[1] - kinect_up_y[0], 3]);
+                // gusset to the shelf
+                hull() {
+                    translate([100, s > 0 ? kinect_up_y[0] : -kinect_up_y[1], kinect_c[2] - 4]) cube([6, kinect_up_y[1] - kinect_up_y[0], 1]);
+                    translate([100, s > 0 ? kinect_up_y[0] : -kinect_up_y[1], kinect_c[2] - 18]) cube([1, kinect_up_y[1] - kinect_up_y[0], 1]);
+                    translate([112, s > 0 ? kinect_up_y[0] : -kinect_up_y[1], kinect_c[2] - 4]) cube([1, kinect_up_y[1] - kinect_up_y[0], 1]);
+                }
+            }
+        }
+        // foot screws (M3, nuts under the front frame)
+        for (s = [-1, 1]) translate([105, s * (kinect_up_y[0] + kinect_up_y[1]) / 2, floor_top - 1]) {
+            cylinder(d = m3_clear, h = 10); translate([0, 0, 3.5]) cylinder(d = m3_head_d + 0.6, h = 10);
+        }
+        // Kinect strap slots (velcro) through the shelf
+        for (s = [-1, 1], y = [10, 34]) translate([kinect_c[0] - 10, s * y - 1.5, kinect_c[2] - 5]) cube([20, 3, 10]);
+    }
+}

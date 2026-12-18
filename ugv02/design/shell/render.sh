@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Export every printable part (print-oriented STL), check bed fit, render PNG views.
+#   ./render.sh            all parts + views
+#   ./render.sh views      views only
+#   ./render.sh panel_left one part
+set -euo pipefail
+cd "$(dirname "$0")"
+OPENSCAD=${OPENSCAD:-openscad}
+BED="175 155 165"   # 195 × 175 × 175 bed with a 1 cm margin (params.scad bed_use)
+PARTS=$(python3 -I -c 'import re,sys; s=open(sys.argv[1]).read(); print(" ".join(re.findall(r"\"([a-z_]+)\"", re.search(r"^PARTS = \[(.*?)\];", s, re.S|re.M).group(1))))' ugv02_shell.scad)
+
+views() {
+  # Hex holes make every panel slow in CGAL, so most views are solid (hex_lighten=false);
+  # assembled_iso_hex shows the lightened look.
+  mkdir -p renders
+  local common=(--imgsize=1600,1000 --colorscheme=Tomorrow --autocenter --viewall -D hex_lighten=false)
+  "$OPENSCAD" -o renders/assembled_iso.png   "${common[@]}" --camera=0,0,0,62,0,35,0  ugv02_shell.scad
+  "$OPENSCAD" -o renders/assembled_rear.png  "${common[@]}" --camera=0,0,0,62,0,215,0 ugv02_shell.scad
+  "$OPENSCAD" -o renders/assembled_side.png  "${common[@]}" --camera=0,0,0,90,0,0,0 --projection=o ugv02_shell.scad
+  "$OPENSCAD" -o renders/assembled_top.png   "${common[@]}" --camera=0,0,0,0,0,0,0 --projection=o -D show_scan=false ugv02_shell.scad
+  "$OPENSCAD" -o renders/internals_iso.png   "${common[@]}" --camera=0,0,0,62,0,35,0 -D show_shell=false ugv02_shell.scad
+  "$OPENSCAD" -o renders/exploded_iso.png    "${common[@]}" --camera=0,0,0,62,0,35,0 -D explode=1 -D show_scan=false ugv02_shell.scad
+  "$OPENSCAD" -o renders/exploded_rear.png   "${common[@]}" --camera=0,0,0,62,0,215,0 -D explode=1 -D show_scan=false ugv02_shell.scad
+  "$OPENSCAD" -o renders/assembled_iso_hex.png --imgsize=1600,1000 --colorscheme=Tomorrow --autocenter --viewall --camera=0,0,0,62,0,35,0 -D show_scan=false ugv02_shell.scad
+}
+
+options() {   # shell shape options: pictures only, no collision checks
+  mkdir -p renders/options
+  local c=(--imgsize=1400,900 --colorscheme=Tomorrow --autocenter --viewall)
+  for s in ${STYLES:-current skirt wedge apc flare}; do
+    "$OPENSCAD" -o "renders/options/${s}_iso.png"   "${c[@]}" --camera=0,0,0,62,0,35,0 -D "style=\"$s\"" options.scad
+    "$OPENSCAD" -o "renders/options/${s}_side.png"  "${c[@]}" --camera=0,0,0,90,0,0,0 --projection=o -D "style=\"$s\"" options.scad
+    "$OPENSCAD" -o "renders/options/${s}_front.png" "${c[@]}" --camera=0,0,0,90,0,90,0 --projection=o -D "style=\"$s\"" options.scad
+  done
+}
+
+part() {
+  mkdir -p stl
+  echo ">> $1"
+  "$OPENSCAD" -D "part=\"$1\"" -o "stl/$1.stl" ugv02_shell.scad 2>&1 | grep -iE "warning|error" || true
+}
+
+case "${1:-all}" in
+  views) views ;;
+  options) options ;;
+  all)   for p in $PARTS; do part "$p"; done
+         python3 -I ../tools/stl_bbox.py $BED stl/*.stl
+         views ;;
+  *)     part "$1"; python3 -I ../tools/stl_bbox.py $BED "stl/$1.stl" ;;
+esac
