@@ -10,9 +10,9 @@ hoop_w   = 16;  hoop_t = 3;
 hoop_top = floor_top + batt_dims[2] + 0.5 + hoop_t;  // SSD seat (z 62.5; the TX2 PCB is at 72)
 buck_c   = [86, 0];                     // buck converter in the nose, long axis along Y
 spk_xs   = [-10, -45.5];                // speaker X [left, right]; the right one sits behind the hub
-spk_z    = 49;                          // speaker centre on the lower chine facet
+spk_z    = 42;                          // speaker centre on the lower chine facet
 function spk_x(s) = s > 0 ? spk_xs[0] : spk_xs[1];
-fan_c    = [66, 28, 95];                // 40 mm intake fan centre; blows toward −X over the carrier
+fan_c    = [65, -49, 95];               // 40 mm intake fan centre; blows toward −X over the carrier
 amp_on_hub = [hub_c[0] + 22, hub_c[1], floor_top + hub_body[2]];   // PAM8403 taped to the hub lid
 // Sunken lidar: it sits in a well whose floor clears the TX2 heatsink. The axis is set back so
 // the base clears the heatsink fan intake; the tail overhangs the rear wall (~32 mm).
@@ -68,8 +68,9 @@ module rib_tri(a, b, h, t = 3) {   // triangular gusset from point a (base) towa
 // They replace the old base magnets.
 function hook_pt(x, s) = ray_to_margin([x, 0, floor_top + 2], [0, s, 0], skin + fit + lip_w / 2);
 hooks_front = [for (s = [-1, 1]) ray_to_margin([96, s * 30, floor_top + 2], [1, 0, 0], skin + fit + lip_w / 2)];
-hooks_left  = [for (x = [-50, 0, 50]) hook_pt(x, 1)];
-hooks_right = [for (x = [-50, 0, 50]) hook_pt(x, -1)];
+// hooks sit clear of the speaker pods (left X −38…18, right X −73…−17) and the TX2 towers
+hooks_left  = [for (x = [-85, -55, 50]) hook_pt(x, 1)];
+hooks_right = [for (x = [-5, 18, 50]) hook_pt(x, -1)];
 function hooks_for(panel) =
     panel == "left_r"  ? [for (p = hooks_left)  if (p[0] < seam_mid_x) p]
   : panel == "left_f"  ? [for (p = hooks_left)  if (p[0] >= seam_mid_x) p]
@@ -183,6 +184,8 @@ module floor_half(s) {   // s = +1 left, −1 right
         // screw points with nuts underneath: hoops, hub, buck, pods, rear tower, front frame
         for (p = floor_screw_points()) if (sign(p[1]) == s || p[1] == 0) nut_from_below([p[0], p[1], floor_z0]);
         hook_windows(s > 0 ? hooks_left : hooks_right);
+        // lip notch under the speaker pod plate (lets the speakers sit low enough to clear the TX2)
+        translate([spk_x(s) - 30, s > 0 ? 70 : -RR, floor_top - eps]) cube([60, RR - 70, lip_h + 1]);
         // X-splice strap bolts (nuts flush in the floor top)
         for (b = xsplice_bolts) translate([b[0], s * b[1], floor_z0 - 1]) {
             cylinder(d = m3_clear, h = floor_t + 2);
@@ -410,8 +413,9 @@ module speaker_pod(s) {
             }
         }
         at_speaker(s) translate([0, 0, -5]) cylinder(d = 48, h = 10);
+        // speaker screws pass through the plate into the back cup's flange
         at_speaker(s) for (x = [-1, 1], y = [-1, 1]) translate([x * spk_hole_sq / 2, y * spk_hole_sq / 2, -10])
-            cylinder(d = m3_tap, h = 20);
+            cylinder(d = m3_clear, h = 20);
         for (dx = [-14, 14]) translate([spk_x(s) + dx, s * 70, floor_top - 1]) {
             cylinder(d = m3_clear, h = 20);
             translate([0, 0, 4]) cylinder(d = m3_head_d + 0.6, h = 40);
@@ -419,17 +423,42 @@ module speaker_pod(s) {
     }
 }
 
+// ================================================================ speaker back cup
+// A sealed back box behind each driver. It protects the cone and magnet (and
+// keeps loose screws and nuts off the magnet) and improves the bass. It bolts on
+// with the speaker's own 4 screws: frame → pod plate → cup flange (self-tap).
+spk_cup_wall = 2;
+module speaker_cup(s) { at_speaker(s) speaker_cup_local(); }
+module speaker_cup_local() {   // in the speaker frame: flange against the back of the pod plate
+    d_in = 48; depth = spk_depth - 1;   // ~4 mm of air behind the driver's magnet
+    difference() {
+        union() {
+            translate([-28, -28, -3 - 3]) cube([56, 56, 3]);                                     // flange
+            translate([0, 0, -3 - depth - spk_cup_wall]) cylinder(d = d_in + 2 * spk_cup_wall, h = depth + spk_cup_wall);
+        }
+        translate([0, 0, -3 - depth]) cylinder(d = d_in, h = depth + 1);                         // cavity
+        for (x = [-1, 1], y = [-1, 1]) translate([x * spk_hole_sq / 2, y * spk_hole_sq / 2, -20]) cylinder(d = m3_tap, h = 30);
+        translate([0, 22, -3 - depth / 2]) rotate([-90, 0, 0]) cylinder(d = 6, h = 10);         // speaker lead (exits downward)
+    }
+}
+
 // ================================================================ fan bracket
 // Bolts through the TX2 front-right mounting hole (A1) on top of the carrier and
 // holds the 40 mm intake fan in front of the carrier edge, blowing back over the board.
-fan_anchor = [for (h = tx2_holes) if (h[0] > 0 && h[1] > 0) h][0];   // front-left mounting hole (A2)
+fan_anchor = [for (h = tx2_holes) if (h[0] > 0 && h[1] < 0) h][0];   // front-right mounting hole (A1); the fan sits right of the camera
 module fan_bracket() {
     plate_x = fan_c[0] + 5;
     difference() {
         union() {
-            translate([plate_x, fan_c[1] - 22, tx2_top_z]) cube([3, 44, fan_c[2] + 22 - tx2_top_z]);
+            intersection() {   // plate with rounded-off top corners (clears the nose skin)
+                translate([plate_x, fan_c[1] - 22, tx2_top_z]) cube([3, 44, fan_c[2] + 22 - tx2_top_z]);
+                union() {
+                    translate([plate_x - 1, fan_c[1], fan_c[2]]) rotate([0, 90, 0]) cylinder(r = 26, h = 5);
+                    translate([plate_x - 1, fan_c[1] - 22, tx2_top_z - 1]) cube([5, 44, fan_c[2] - tx2_top_z + 1]);
+                }
+            }
             hull() {
-                translate([plate_x, fan_c[1] + 16, tx2_top_z]) cube([3, 6, 6]);
+                translate([plate_x, fan_c[1] - 22, tx2_top_z]) cube([3, 6, 6]);
                 translate([fan_anchor[0], fan_anchor[1], tx2_top_z]) cylinder(d = 9, h = 4);
             }
         }

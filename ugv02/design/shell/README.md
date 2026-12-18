@@ -8,7 +8,7 @@ This is an OpenSCAD model of everything that sits on the UGV02 deck. It has two 
 All printed parts are PETG. Each fits a 195 × 175 × 175 bed **with a 1 cm margin on every side** (175 × 155 × 165), and `render.sh` enforces that.
 
 Two switches in `params.scad` (or `-D name=value`):
-- `hex_lighten = true`: bold 12 mm hex holes with 3 mm webs through the floor plates and shell panels, for much shorter prints. Solid borders stay at edges, seams, magnets, hooks, screws and every cut-out. Set it to `false` for solid parts, which also renders much faster.
+- `hex_lighten = false` (default): solid parts. Set it to `true` for hex holes through the floor plates and shell panels (`hex_af` 12 mm across flats, `hex_web` 3 mm, `hex_border` 7 mm solid around edges, seams, magnets, hooks, screws and cut-outs). It's off by default because, with 3 mm walls, the extra perimeters around every hole make prints *slower* (see Slicing); it saves only about 5% filament.
 - `with_kinect = false`: the first print has no Kinect. Set it to `true` once the Kinect lite exists, then print `panel_front_l_kinect`, `panel_front_r_kinect` and `kinect_bracket`. Those are the only differences, plus two nut traps in the front frame that are always there.
 
 ![assembled](renders/assembled_iso.png)
@@ -29,20 +29,102 @@ Other views are in `renders/`: `assembled_rear`, `assembled_side`, `assembled_to
 | `parts/panels.scad` | The panels, with the camera window, ReSpeaker pocket, fan grille, speaker grilles, vents, E-stop opening and bulkhead window |
 | `vitamins/` | Bought-in parts at real dimensions (see sources below), including the Kinect placeholder, and the cable runs |
 | `lib/styles.scad`, `options.scad` | Shell shape styles (profile → facet planes) and the option renders |
-| `frames.yaml` | Sensor poses for the URDF (`laser_frame`, `camera_link`, `respeaker_link`, speakers) |
+| `frames.yaml` | Sensor poses for the URDF (`laser_frame`, `camera_link`, `kinect_link`, `respeaker_link`, speakers) |
 | `render.sh` | Exports every print-oriented STL to `stl/` (gitignored), checks bed fit, renders `renders/*.png` |
+| `slice.py` | Slices `stl/` into `gcodes/` (gitignored) with SuperSlicer, checking the profiles match |
 | `../tools/` | Pure-Python helpers: `dxf_holes.py` (deck features from the DXF), `stl_bbox.py` (bed check), `stl_islands.py` (lists collision pieces) |
 
+## Commands
+
+### OpenSCAD: view
+
 ```bash
-cd ugv02/design/shell
-./render.sh                 # all STLs + bed check + views (~10 min with OpenSCAD 2021)
-./render.sh panel_left      # one part
-openscad ugv02_shell.scad   # GUI; set explode in the Customizer
-# collision checks (each should report "Volumes: 1", i.e. nothing but the empty outer volume)
-openscad -D check=true -D show_scan=false -o /tmp/c.stl ugv02_shell.scad   # vitamins vs printed parts
-openscad -D check_parts=true -o /tmp/c2.stl ugv02_shell.scad               # panels vs structure
-python3 -I ../tools/stl_islands.py /tmp/c.stl                              # where any overlaps are
+cd ~/code/ros2/ugv02_ros2/ugv02/design/shell
+openscad ugv02_shell.scad                                   # full assembly (GUI; Window → Customizer for the switches)
+openscad -D show_shell=false ugv02_shell.scad               # interior only, with cable runs
+openscad -D explode=1 -D show_scan=false ugv02_shell.scad   # exploded
+openscad -D with_kinect=true ugv02_shell.scad               # with the Kinect lite + its bracket
+openscad -D hex_lighten=true ugv02_shell.scad               # hex-lightened look (slow: ~3–4 min per panel)
+openscad -D 'part="panel_left_r"' ugv02_shell.scad          # one part, as it sits on the bed
+openscad -D 'style="skirt"' options.scad                    # a shell shape option (current | skirt | wedge | apc | flare | flare_* | bevel_box | hex_pod | ridge | tiered | diamond)
 ```
+
+### OpenSCAD: export
+
+```bash
+./render.sh                  # every STL into stl/, bed check (175 × 155 × 165), PNG views into renders/
+./render.sh panel_left_r     # one part + its bed check
+./render.sh views            # PNG views only
+STYLES="flare skirt" ./render.sh options   # shape-option renders into renders/options/
+
+# one part with overrides, without editing params.scad
+openscad -D 'part="panel_left_r"' -o stl/panel_left_r.stl ugv02_shell.scad
+openscad -D hex_lighten=true -D hex_af=20 -D hex_web=4 -D 'part="panel_left_r"' -o stl/panel_left_r.stl ugv02_shell.scad
+openscad -D with_kinect=true -D 'part="panel_front_l_kinect"' -o stl/panel_front_l_kinect.stl ugv02_shell.scad
+python3 -I ../tools/stl_bbox.py 175 155 165 stl/*.stl    # bed check on any STLs
+```
+
+`render.sh` uses whatever is in `params.scad`; the `part` names are listed in `PARTS` in `ugv02_shell.scad`.
+
+### OpenSCAD: collision checks
+
+Each check should report `Volumes: 1` (nothing but the empty outer volume). The hex holes only remove material, so run the checks with `hex_lighten=false` (fast).
+
+```bash
+openscad -D check=true -D show_scan=false -D with_kinect=true -o /tmp/c1.stl ugv02_shell.scad   # components vs printed parts
+openscad -D check_parts=true -D with_kinect=true -o /tmp/c2.stl ugv02_shell.scad                # panels vs structure
+python3 -I ../tools/stl_islands.py /tmp/c1.stl                                                   # where any overlaps are
+```
+
+### SuperSlicer: G-code (`slice.py`)
+
+```bash
+./slice.py --list                                   # available printer / filament / print profiles
+./slice.py --printer 0.4mm-nozzle-UBL --filament PLA-1.75-0.95 --print iTopie-3mm-default-fast
+./slice.py ... --parts panel_left_r rear_tower      # only some parts
+./slice.py ... --supports                           # automatic supports (the panels need them)
+./slice.py ... --kinect                             # include the Kinect variants and bracket
+```
+
+It writes `gcodes/<printer>__<filament>__<print>/<part>.gcode` plus `summary.tsv` (git-ignored), applies the `QTY` multiples, and prints a time/filament table. It **stops with an error** if a profile doesn't exist, if the profiles don't match (non-FFF printer, `compatible_printers` / `compatible_prints` exclusions), or if a part is bigger than the printer's bed. It works around the `wipe_tower_extruder = 0` crash with temporary profile copies.
+
+### SuperSlicer: print-time estimates (manual)
+
+SuperSlicer 2.7.61.8 (`~/appimages/SuperSlicer-ubuntu_22.04-2.7.61.8.AppImage`) **segfaults on the command line** with the iTopie print profiles, because of the line `wipe_tower_extruder = 0` (the GUI is fine). Slice with a copy that drops that line; the wipe tower is off anyway, so times are unaffected:
+
+```bash
+SS=~/appimages/SuperSlicer-ubuntu_22.04-2.7.61.8.AppImage
+CFG=~/.config/SuperSlicer
+for p in iTopie-3mm-default iTopie-3mm-default-fast iTopie-3mm-default-fast-prototype; do
+  grep -v '^wipe_tower_extruder = 0$' $CFG/print/$p.ini > /tmp/$p.ini
+done
+
+# one part (profiles load in order printer → filament → print; later ones override)
+$SS --export-gcode \
+  --load $CFG/printer/0.4mm-nozzle-UBL.ini \
+  --load $CFG/filament/PLA-1.75-0.95.ini \
+  --load /tmp/iTopie-3mm-default-fast.ini \
+  --center 97.5,87.5 -o /tmp/panel_left_r.gcode stl/panel_left_r.stl
+grep -E '^; estimated printing time|^; filament used \[mm\]' /tmp/panel_left_r.gcode
+
+# several parts on one plate: list them and add --merge; include supports in the estimate:
+$SS --export-gcode --load $CFG/printer/0.4mm-nozzle-UBL.ini --load $CFG/filament/PLA-1.75-0.95.ini \
+  --load /tmp/iTopie-3mm-default-fast.ini --merge --support-material --support-material-auto \
+  -o /tmp/small_parts.gcode stl/deck_spacer.stl stl/xsplice_strap.stl stl/battery_hoop.stl
+```
+
+The PLA profile has no density, so SuperSlicer reports 0 g. Weight ≈ length (mm) × 2.405 mm² × 1.24 g/cm³ ÷ 1000.
+
+**Estimates for the first print** (no Kinect, every part once per job, quantities applied, **no supports**; the panels need tree supports, so add roughly 10–20% to them):
+
+| Print profile | Solid (`hex_lighten=false`, default) | Hex (`hex_lighten=true`) |
+|---|---|---|
+| `iTopie-3mm-default` | 37 h 00 m, ≈ 710 g | 37 h 31 m, ≈ 672 g |
+| `iTopie-3mm-default-fast` | 28 h 47 m, ≈ 710 g | 30 h 15 m, ≈ 672 g |
+| `iTopie-3mm-default-fast-prototype` | 25 h 17 m, ≈ 542 g | 28 h 02 m, ≈ 541 g |
+
+The longest parts (solid, `-fast`) are `panel_left_r` / `panel_right_r` at about 2 h 48 m, `rear_tower` 2 h 30 m, and `panel_front_l` / `panel_front_r` about 2 h 20 m. Each floor piece is about 1 h 25 m–1 h 40 m.
+
 
 ## Layout
 
@@ -65,7 +147,7 @@ python3 -I ../tools/stl_islands.py /tmp/c.stl                              # whe
 | 62.5–69.5 | 2.5" SSD flat on the two battery-hoop bridges |
 | 72 | **Jetson TX2 carrier PCB** on 4 printed towers at its mini-ITX holes. It isn't rotated: the camera (E3326, flat on J22, sensor beside J26) looks forward at z 88.6, and the I/O edge (DC jack at the front-left corner, USB3, antennas) faces the rover's **left**. The board is shifted 4 mm right so right-angle plugs fit inside the left wall |
 | 76–88 | Chine and near-vertical wall (widest, ±101): room for the right-angle plugs on the TX2's left edge. The nose chin line is at z 76, with a large flat nose face (cut 32 mm back, leaning back 12°) |
-| 140 | Plateau. The ReSpeaker sits flush in the canopy (X 50) |
+| 140 | Plateau (clear). The **ReSpeaker** sits on a faceted pod on the nose, tilted 45° to face forward-up, left of centre so it stays out of the TX2 camera's view. It has a grille cover; its plug edge faces forward-down, so down-angle plugs drop straight into the nose. Cover top ≈ z 156, below the lidar scan plane |
 | 122.6–142 | **Lidar well**: the lidar sits *in* the body at the rear, on a tray bolted to the rear-tower beam. Its floor clears the TX2 heatsink, and its tail overhangs the rear wall by about 32 mm |
 | 164.6 | RPLidar scan plane, clear of everything (plateau 140, ReSpeaker 145, antenna tips ≈ 145). Lidar top ≈ 177 |
 
@@ -86,7 +168,7 @@ The antennas sit low so the whips, swivelled up and 15° outboard, stay below th
   - **Bottom edges hook, they don't stick.** Each side and front panel has tongues on its bottom edge that go through windows in the floor lip (6 mm tall). Tilt the panel in tongues-first, then swing it upright; it can't lift off at the bottom. The rear panels rest on the I/O bulkhead.
   - **Ribs align.** Every seam has overlapping ribs, which take the sideways load and keep the panels flush.
   - **Magnets only stop lifting:** **18 magnets** (9 pairs) of Ø10 × 2, glued with CA into Ø10.25 × 2.2 pockets. The pairs sit at the front↔side seams (1 per side), the top spine (2), the rear↔side seams (1 per side), the side mid-seams (1 per side) and the nose centreline (1).
-  - The ReSpeaker rides on the front halves, straddling their centre seam; its screws lock the two halves together.
+  - The ReSpeaker pod is part of the front halves (it straddles their centre seam slightly); its screws help lock the two halves together.
 
 **Magnet polarity:** each pocket with a small dimple beside it gets its magnet **N side out**, and each plain pocket gets **S side out**. Dimpled and plain pockets always face each other, so every pair attracts.
 
@@ -111,10 +193,12 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | `rear_tower` | 1 | upright, as installed | small, under the E-stop plate's bottom edge |
 | `battery_hoop` | 2 | on its side | none |
 | `speaker_pod_left/right` | 1 + 1 | as installed (foot on the bed, plate 5° off vertical) | none |
+| `speaker_cup` | 2 | flange on the bed | none (sealed back box: protects the cone and magnet, keeps loose screws off the magnet, improves bass) |
+| `respeaker_cover` | 1 | top on the bed | none (faceted grille cap over the bare ReSpeaker board on the nose pod) |
 | `fan_bracket` | 1 | as installed (foot pad + plate edge on the bed) | none |
 | `lidar_well` | 1 | as installed (floor on the bed) | none |
 | `kinect_bracket` | 1 | as installed (feet on the bed), only with the Kinect | small, under the shelf |
-| `panel_front_l`, `panel_front_r` (or `…_kinect`) | 1 each | **upside down**, top on the bed | tree supports touching the build plate only |
+| `panel_front_l`, `panel_front_r` (or `…_kinect`) | 1 each | lying on their flat centreline cut face (the ReSpeaker pod rises above the top, so they can't go upside down) | tree supports touching the build plate only |
 | `panel_left_r`, `panel_right_r` | 1 each | **upside down**, top on the bed | tree supports touching the build plate only |
 | `panel_left_f`, `panel_right_f` | 1 each | upside down, on their flat canopy-seam edge | tree supports touching the build plate only |
 | `panel_rear_l`, `panel_rear_r` | 1 each | upright, as installed | small, under the seam ribs |
@@ -129,19 +213,22 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | M3 × 8 + 20-series drop-in T-nuts | 6 | floor → rails (the rails have a 6.2 mm top slot) |
 | M3 × 12 | 4 | TX2 → towers (the PCB holes are Ø3.95). The fan-bracket corner uses M3 × 16 |
 | M3 × 10 | ~24 | floor splice (6), floor X-splices (8), rear tower → floor (4), front frame → floor (2), hoops → floor (4) |
-| M3 × 8 | ~18 | hub ears → floor (4), pods → floor (4), speakers → pods (8, self-tap), Kinect bracket → front frame (2) |
+| M3 × 8 | ~10 | hub ears → floor (4), pods → floor (4), Kinect bracket → front frame (2) |
+| M3 × 12 | 8 | speakers: frame → pod plate → back-cup flange (self-tap into the cup) |
 | M3 × 4 | 4 | SSD bottom holes, up through the hoop bridges |
 | M3 × 12 | 2 | lidar well → rear-tower beam (nuts trapped in the beam) |
 | M2.5 × 8 + nuts | 4 | RPLidar → well (screws from below, nuts in the bosses) |
-| M2 × 6 self-tap | 5 | ReSpeaker (3), amp (2) |
+| M2 × 16 | 3 | ReSpeaker cover → board → canopy bosses (the cover's posts clamp the board) |
+| M2 × 6 self-tap | 2 | amp |
 | M3 hex nuts | ~45 | |
 | 22 mm E-stop, **one** NC contact block | 1 | ≤ 30 mm deep behind the panel. A stacked second block hits the TX2 heatsink |
 | 16 mm momentary button | 1 | TX2 power, in parallel with S4 |
 | 0.96" I²C OLED (SSD1306) | 1 | TX2 status |
 | 40 × 40 × 10 mm 5 V fan | 1 | front intake behind the canopy grille, blows back over the carrier |
 | Kinect v1 (Xbox 360), stripped | 1 | tilt motor and base removed; strapped to the bracket shelf with velcro through its slots |
-| 5 V → 12 V boost module (≥ 1 A) | 1 | Kinect power (it needs 12 V) |
-| 50 mm full-range drivers (4–8 Ω, ≤ 28 mm deep, 44.5 mm square hole pattern) | 2 | |
+| 3.3 V and 1.8 V regulator boards (LDO or mini buck, ≥ 0.5 A each) | 1 + 1 | Kinect lite power: the stripped board needs 5 V (from the buck), 3.3 V and 1.8 V. They sit on the Kinect bracket shelf |
+| INA219 breakout (0x40), swap its shunt to 0.05 Ω | 1 | in the battery + line after the 5 A slow-blow fuse; shares the TX2's J21 I²C and 3.3 V with the OLED (OLED 0x3C) |
+| 50 mm full-range drivers (4–8 Ω, 25 mm deep, 44.5 mm square hole pattern) | 2 | |
 | PAM8403 2 × 3 W amp board | 1 | **needed**: the 50 mm drivers are passive and the ReSpeaker jack is only a headphone/line output |
 | XL4015/LM2596 buck, 5 V | 1 | (from the BOM) |
 | 5.5 × 2.5 **right-angle** barrel plug | 1 | the TX2 DC jack is on the left edge; a plug body must stay within about 14 mm of the jack face |
@@ -175,17 +262,17 @@ These runs are drawn in colour in `internals_iso.png` (`show_cables=true`; the w
 
 | From → to | Route |
 |---|---|
-| Battery → fuse → **E-stop (NC)** → TX2 DC jack | Up behind the battery at the rear, to the E-stop block, then forward along the left wall, outboard of the carrier, to the jack at the front-left (right-angle plug) |
+| Battery → fuse → **INA219 shunt** → **E-stop (NC)** → TX2 DC jack | Up behind the battery at the rear, to the E-stop block, then forward along the left wall, outboard of the carrier, to the jack at the front-left (right-angle plug) |
 | E-stop → **buck** (nose) | Down the rear pass-hole, along the raceway, up the nose-left pass-hole |
-| Buck 5 V → hub DC, amp, fan; 12 V boost → Kinect | Short runs in the nose and right floor. The fan can also take 5 V from J21 |
+| Buck 5 V → hub DC, amp, fan, Kinect (+ its 3.3 V / 1.8 V regulators) | Short runs in the nose and right floor. The fan can also take 5 V from J21 |
 | TX2 USB3 → hub in | Down-angle plug at the left edge, down past the battery's front end to the hub's +Y input face |
 | Hub → **RPLidar** | Up behind the TX2 rear edge to the lidar well's cable hole. The lidar's 7-pin ribbon runs forward from its tail connector beside the base |
-| Hub → **ESP32** | Down the right-rear pass-hole, along the raceway, then down through the driver-board access hole to its USB-C port |
+| TX2 micro-USB **OTG** → **ESP32** | From the OTG port on the TX2's left edge, down the left wall, through the left pass-hole, along the raceway and down the driver-board access hole to its USB-C port |
 | Hub → **Kinect** | Forward along the right floor and up beside the Kinect bracket |
-| Hub → **ReSpeaker** | Up the right side, under the canopy. **Leave a service loop or a USB joint**: the canopy lifts off |
-| ReSpeaker 3.5 mm → amp → speakers | Down the right side to the amp on the hub. Right speaker is direct; the left one crosses under the floor via the raceway |
+| Hub → **ReSpeaker** | Forward along the right floor and up into the nose, into the pod's slot (down-angle micro-USB). **Leave a service loop or a USB joint**: the front halves lift off |
+| ReSpeaker 3.5 mm → amp → speakers | From the pod's slot back through the nose to the amp on the hub. Right speaker is direct; the left one crosses under the floor via the raceway |
 | SSD → TX2 SATA | From the SSD on the battery, round the carrier's left-rear corner |
-| J21 I²C → TX2 OLED; rear button → S4 | Along the right edge over the carrier (J21 and S4 are on the right/front edge), down between the mast legs to the bulkhead |
+| J21 3.3 V + I²C → TX2 OLED and INA219 (in parallel); rear button → S4 | Along the right edge over the carrier (J21 and S4 are on the right/front edge), down between the mast legs to the bulkhead |
 | Rover switch, charge port, OLED, antenna | Deck holes → raceway → rear pass-hole → bulkhead (≈ 10 cm extension for the OLED) |
 | TX2 Wi-Fi | Carrier antenna bracket (left edge) → back along the left wall → 2 × RP-SMA pigtails → bulkhead |
 
@@ -205,7 +292,7 @@ These are estimates where no official drawing was found. Each one is a single pa
 | RPLidar motor boss under the base | `lidar_boss_x/drop` | tail, 6 | well-floor clearance hole |
 | USB-HUB-4U ear slot positions | `hub_slots` | ±39.5 × ±14 | hoop spacing |
 | ReSpeaker hole diameter | `rs_holes` | M2 | |
-| 50 mm driver hole pattern and depth | `spk_hole_sq`, `spk_depth` | 44.5, 28 | pod and grille |
+| 50 mm driver hole pattern and depth | `spk_hole_sq`, `spk_depth` | 44.5, 25 (measured) | pod, cup and grille |
 | Rover switch / charge / antenna hole sizes | `deck_io` | 12.2 / 8.2 / 6.6 | bulkhead cut-outs (taken from the DXF circles) |
 | 20 × 10 rail and its slot | `rail_*` | DXF | the DXF shows a 20 mm wide profile with a 6.2 mm top slot |
 
@@ -216,6 +303,12 @@ These are estimates where no official drawing was found. Each one is a single pa
 - ReSpeaker v2.0: Seeed wiki drawing.
 - USB-HUB-4U: Waveshare outline drawing.
 - 2.5" SSD: SFF-8201.
+
+## Power: fuse and INA219
+
+Peak draw from a 4S LiFePO4 (≈ 12.8 V) is about 2.8 A: the TX2 plus SSD at about 1.7 A, and the 5 V buck (lidar, ReSpeaker, Kinect lite, amp at full volume, fan, OLED) at about 1.1 A. Switch-on inrush comes on top of that, from the TX2's input and the 1000–2200 µF buffer capacitor. **Use a 5 A time-delay (slow-blow) blade fuse**; 3 A would blow at random. With a 3S pack the currents are about a third higher, so stay at 5 A.
+
+The usual INA219 0.1 Ω shunt tops out around 3.2 A, so a **0.05 Ω shunt** (6.4 A range) gives headroom; set the shunt value in the power node. The OLED (0x3C) and INA219 (0x40) share J21's 3.3 V, SDA and SCL. They draw about 20 mA together, well within what the 3.3 V pin supplies.
 
 ## Lidar vs Kinect IR
 
@@ -228,6 +321,6 @@ These are estimates where no official drawing was found. Each one is a single pa
 ## Known compromises
 
 - The TX2 dev-kit carrier is 170 × 170 mm and its I/O plugs come out of its left edge, so the body is wide: about 258 × 202 mm in plan, plus the Kinect bar (±115) and the lidar tail. Rev 2 lowered it: plateau 140 (was 160), scan plane 164.6 (was 217), lidar top about 177 (was 229) above the deck.
-- With `hex_lighten`, each panel takes about 3–4 minutes to render in OpenSCAD 2021 (CGAL), so most PNG views are rendered solid and `assembled_iso_hex.png` shows the lightened look. A newer OpenSCAD with the manifold backend is much faster.
+- With `hex_lighten=true`, each panel takes about 3–4 minutes to render in OpenSCAD 2021 (CGAL); `assembled_iso_hex.png` shows that look. A newer OpenSCAD with the manifold backend is much faster.
 - The camera window is a 56 × 36° FOV pyramid from a lens about 43 mm behind the nose skin. Shrink `cam_hfov` / `cam_vfov` if you want a smaller hole.
 - The front canopy carries the ReSpeaker, so its USB and audio need a service loop or an inline joint.

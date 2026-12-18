@@ -2,7 +2,15 @@
 // Each one is shell skin ∩ region, plus seam ribs, base tabs, magnet pockets and
 // its own cut-outs. Modelled in deck coordinates as assembled.
 
-rs_c = [50, 0];                       // ReSpeaker centre on the canopy plateau
+// ReSpeaker on a faceted pod on the nose, tilted 45° (facing forward-up), left of
+// centre to stay clear of the TX2 camera's view. Its USB / 3.5 mm edge faces
+// forward-down, so down-angle plugs drop through a slot straight into the nose.
+rs_tilt = 45;  rs_yaw = 180;  rs_pod_r = 38;  rs_pod_depth = 34;
+rs_aim = [30, 124];                                        // Y, Z of the pod centre
+rs_surf = ray_to_margin([60, rs_aim[0], rs_aim[1]], [1, 0, 0], 0);
+rs_n = [sin(rs_tilt), 0, cos(rs_tilt)];
+rs_C = rs_surf + rs_n * 6;                                 // PCB top centre, 6 mm proud of the skin
+module rs_frame() translate(rs_C) rotate([0, rs_tilt, 0]) rotate(rs_yaw) children();
 cam_hfov = 56;  cam_vfov = 36;        // camera window cone (deg); widen if the image vignettes
 well_hole = [[well_x[0] - 1.5, well_x[1] + 1.5], [-well_y - 1.5, well_y + 1.5]];
 
@@ -19,17 +27,66 @@ module camera_window() {   // FOV pyramid from the lens forward, clipped at the 
 module fan_grille() {
     for (dz = [-15 : 6 : 15]) translate([fan_c[0] + 8, fan_c[1] - 17, fan_c[2] + dz - 1.6]) cube([60, 34, 3.2]);
 }
-module respeaker_cuts() {
-    translate([rs_c[0], rs_c[1], sh_top_z - rs_pcb_t]) {
-        cylinder(d = rs_d + 0.6, h = 10);
-        for (s = [-1, 1]) translate([-4 - 1, s * 21.6 - 2, -10]) cube([22, 4, 20]);   // header pins
-        translate([-rs_d / 2 - 2, -14, -10]) cube([16, 28, 20]);                        // USB + jack drop
-        for (h = rs_holes) translate([h[0], h[1], -8]) cylinder(d = 1.7, h = 10);       // M2 self-tap
+module rs_pod() {   // positive, unioned into the front panel(s)
+    rs_frame() hull() {
+        translate([0, 0, -3]) rotate(22.5) cylinder(r = rs_pod_r, h = 3, $fn = 8);
+        translate([0, 0, -rs_pod_depth]) rotate(22.5) cylinder(r = rs_pod_r - 12, h = 0.1, $fn = 8);
     }
 }
-module respeaker_bosses() {
-    for (h = rs_holes) translate([rs_c[0] + h[0], rs_c[1] + h[1], sh_top_z - skin - 5]) cylinder(d = 6, h = 5 + eps);
+module respeaker_cuts() {   // negative
+    rs_frame() {
+        translate([0, 0, -rs_pcb_t]) cylinder(d = rs_d + 0.6, h = 10);                       // board pocket
+        translate([0, 0, -9]) cylinder(r = 32, h = 9 - rs_pcb_t + eps);                     // room for the header pins
+        for (s = [-1, 1]) translate([-5, s * 21.6 - 2, -12]) cube([22, 4, 12]);             // header pins
+        translate([-rs_d / 2 - 20, -16, -60]) cube([26, 32, 62]);                           // plug / cable slot into the nose
+        translate([0, 0, -60]) cylinder(r = 14, h = 51);                                    // vent + access under the board
+    }
 }
+module respeaker_bosses() {   // positive, added after the cuts
+    rs_frame() for (h = rs_holes) translate([h[0], h[1], -9 - eps]) difference() {
+        cylinder(d = 6, h = 9 - rs_pcb_t + eps);
+        translate([0, 0, -1]) cylinder(d = 1.7, h = 20);                                     // M2 self-tap
+    }
+}
+
+// ReSpeaker cover: a low faceted cap over the bare board. Three posts land on the
+// board's own mounting holes and share its M2 screws (M2 × 16: cover post → PCB →
+// canopy boss), so the board is clamped. The top is an open hex grille, with
+// openings over the 4 mics and the -X (USB / 3.5 mm) edge left open for the plugs.
+rs_cover_r = [38, 27];  rs_cover_h = 11;  rs_cover_t = 2;
+module respeaker_cover() { rs_frame() respeaker_cover_local(); }
+module respeaker_cover_local() {
+    difference() {
+        union() {
+            difference() {
+                hull() {
+                    rotate(22.5) cylinder(r = rs_cover_r[0], h = 0.01, $fn = 8);
+                    translate([0, 0, rs_cover_h]) rotate(22.5) cylinder(r = rs_cover_r[1], h = 0.01, $fn = 8);
+                }
+                hull() {
+                    translate([0, 0, -1]) rotate(22.5) cylinder(r = rs_cover_r[0] - rs_cover_t, h = 1, $fn = 8);
+                    translate([0, 0, rs_cover_h - rs_cover_t]) rotate(22.5) cylinder(r = rs_cover_r[1] - rs_cover_t, h = 0.01, $fn = 8);
+                }
+            }
+            for (h = rs_holes) translate([h[0], h[1], 0]) cylinder(d = 6, h = rs_cover_h);   // clamp posts
+        }
+        // top grille
+        intersection() {
+            translate([0, 0, rs_cover_h - rs_cover_t - 1]) linear_extrude(rs_cover_t + 2) hex_grid_2d(-40, 40, -40, 40, 6, 2);
+            translate([0, 0, rs_cover_h - rs_cover_t - 1]) rotate(22.5) cylinder(r = rs_cover_r[1] - 4, h = 10, $fn = 8);
+        }
+        // mic openings through the sloped sides
+        for (a = [45 : 90 : 315]) rotate(a) translate([rs_mic_r, 0, -1]) cylinder(d = 9, h = 30);
+        // USB / jack edge open
+        translate([-60, -16, -1]) cube([60 - 22, 32, rs_cover_h + 2]);
+        // M2 screws through the posts, heads recessed
+        for (h = rs_holes) translate([h[0], h[1], -1]) {
+            cylinder(d = 2.4, h = 30);
+            translate([0, 0, rs_cover_h - 1.6 + 1]) cylinder(d = 4.4, h = 5);
+        }
+    }
+}
+
 module speaker_grille(s) {
     at_speaker(s) for (i = [-3 : 3], j = [-3 : 3]) {
         x = i * 6 + (j % 2 == 0 ? 0 : 3); y = j * 5.2;
@@ -82,7 +139,7 @@ module _facet_zone(i) {
 module hex_keepouts(name) {
     base = panel_base(name);
     for (s = seams, p = s[3]) if (seam_role(s, p, name) != 0) translate(p) sphere(r = seam_boss_d / 2 + 6);
-    translate([rs_c[0], rs_c[1], sh_top_z - 30]) cylinder(d = rs_d + 16, h = 60);
+    rs_frame() translate([0, 0, -50]) cylinder(r = rs_pod_r + 10, h = 80);
     for (s = [-1, 1]) at_speaker(s) translate([0, 0, -20]) cylinder(d = 64, h = 60);
     translate([tx2_lens[0], -90, tx2_top_z]) cube([120, 120, 80]);                   // camera window
     translate([fan_c[0], fan_c[1] - 26, fan_c[2] - 24]) cube([120, 52, 48]);          // fan grille
@@ -115,7 +172,7 @@ module panel(name, kinect = with_kinect) {
                 seam_features(name);
                 translate([-RR, -RR, floor_top + lip_h + 0.5]) cube(2 * RR);
             }
-            if (base == "front") intersection() { region(name); respeaker_bosses(); }
+            if (base == "front") intersection() { region(name); rs_pod(); }
         }
         seam_pockets(name);
         // keep everything clear of the floor lip
@@ -133,4 +190,5 @@ module panel(name, kinect = with_kinect) {
         if (base == "rear")  { bulkhead_window(); estop_opening(); if (!hex_lighten) rake_exhaust(); mast_opening(); }
         if (hex_lighten) panel_hex_cuts(name);
     }
+    if (base == "front") intersection() { region(name); respeaker_bosses(); }
 }

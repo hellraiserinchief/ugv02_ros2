@@ -112,7 +112,7 @@ module usb_hub4u() {
 // ------------------------------------------------------------ Kinect lite (Xbox 360 Kinect v1, stripped)
 // ALL ESTIMATES (measure the stripped unit): bar ~230 W × 40 D × 34 H mm with the tilt
 // motor and base removed. IR projector and IR camera are ~75 mm apart; FOV 57° × 43°;
-// minimum range ~0.5–0.8 m; 12 V (USB 5 V → 12 V boost per the Medium mod).
+// minimum range ~0.5–0.8 m. Power: 5 V, 3.3 V and 1.8 V rails (stripped board, no 12 V).
 // Origin: centre of the underside; +X is the viewing direction.
 kinect_dims = [40, 230, 34];
 kinect_ir_proj_y = 37;  kinect_rgb_y = 12;  kinect_ir_cam_y = -38;   // EST lens positions across the bar

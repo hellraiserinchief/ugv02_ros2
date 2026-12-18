@@ -18,7 +18,7 @@ module ssd() {
 
 // 50 mm full-range driver: square frame 53 × 53 with 4 holes on a 44.5 square,
 // Ø48 cone, 28 deep behind the flange. Origin: flange face centre, cone facing +Z.
-spk_frame = 53; spk_hole_sq = 44.5; spk_depth = 28; spk_cone = 48;
+spk_frame = 53; spk_hole_sq = 44.5; spk_depth = 25; spk_cone = 48;   // depth measured: 25 mm
 module speaker50() {
     color([0.1, 0.1, 0.1]) {
         translate([-spk_frame / 2, -spk_frame / 2, -2]) cube([spk_frame, spk_frame, 2]);

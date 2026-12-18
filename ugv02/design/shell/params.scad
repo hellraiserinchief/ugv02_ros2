@@ -68,7 +68,7 @@ tx2_standoff = 8;          // printed boss between tower top and PCB underside
 pcb_t = 1.6;
 lip_h = 6;  lip_w = 3.5;   // lip on the floor perimeter; panel skins sit outside it
 hook_w = 22;  hook_h = 3.2; hook_reach = 2.5;   // panel bottom tongues through windows in the lip (tilt-in hooks)
-hex_lighten = true;        // hex lightening holes in the floor plates and shell panels (false = solid)
+hex_lighten = false;       // hex lightening holes in the floor plates and shell panels; off by default: with 3 mm walls the extra hole perimeters make prints slower (see README)
 hex_af = 12;  hex_web = 3;  hex_border = 7;   // hex across-flats, web between hexes, solid border at edges/features
 with_kinect = false;       // true: front panel gets the Kinect chin slot (print panel_front_kinect + kinect_bracket)
 

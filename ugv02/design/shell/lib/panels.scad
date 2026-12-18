@@ -73,7 +73,7 @@ seams = [
     [[1, 0, 0],  "rear_r",  "right_r", [_rs(-1)]],
     [[-1, 0, 0], "left_f",  "left_r",  [_ms(1)]],     // side mid seam
     [[-1, 0, 0], "right_f", "right_r", [_ms(-1)]],
-    [[0, -1, 0], "front_l", "front_r", [ray_to_margin([92, 0, 108], [1, 0, 0], mag_inset)]],   // nose centreline
+    [[0, -1, 0], "front_l", "front_r", [[60, 0, sh_top_z - mag_inset]]],   // canopy centreline (under the plateau)
 ];
 
 // +1 if `name` is panel A at seam s, -1 if it's panel B, 0 if not involved

@@ -10,8 +10,8 @@ BED="175 155 165"   # 195 × 175 × 175 bed with a 1 cm margin (params.scad bed_
 PARTS=$(python3 -I -c 'import re,sys; s=open(sys.argv[1]).read(); print(" ".join(re.findall(r"\"([a-z_]+)\"", re.search(r"^PARTS = \[(.*?)\];", s, re.S|re.M).group(1))))' ugv02_shell.scad)
 
 views() {
-  # Hex holes make every panel slow in CGAL, so most views are solid (hex_lighten=false);
-  # assembled_iso_hex shows the lightened look.
+  # Most views are solid (hex_lighten=false, also the default); assembled_iso_hex shows the
+  # hex-lightened look (slow in CGAL).
   mkdir -p renders
   local common=(--imgsize=1600,1000 --colorscheme=Tomorrow --autocenter --viewall -D hex_lighten=false)
   "$OPENSCAD" -o renders/assembled_iso.png   "${common[@]}" --camera=0,0,0,62,0,35,0  ugv02_shell.scad
@@ -21,7 +21,7 @@ views() {
   "$OPENSCAD" -o renders/internals_iso.png   "${common[@]}" --camera=0,0,0,62,0,35,0 -D show_shell=false ugv02_shell.scad
   "$OPENSCAD" -o renders/exploded_iso.png    "${common[@]}" --camera=0,0,0,62,0,35,0 -D explode=1 -D show_scan=false ugv02_shell.scad
   "$OPENSCAD" -o renders/exploded_rear.png   "${common[@]}" --camera=0,0,0,62,0,215,0 -D explode=1 -D show_scan=false ugv02_shell.scad
-  "$OPENSCAD" -o renders/assembled_iso_hex.png --imgsize=1600,1000 --colorscheme=Tomorrow --autocenter --viewall --camera=0,0,0,62,0,35,0 -D show_scan=false ugv02_shell.scad
+  "$OPENSCAD" -o renders/assembled_iso_hex.png --imgsize=1600,1000 --colorscheme=Tomorrow --autocenter --viewall --camera=0,0,0,62,0,35,0 -D show_scan=false -D hex_lighten=true ugv02_shell.scad
 }
 
 options() {   # shell shape options: pictures only, no collision checks
