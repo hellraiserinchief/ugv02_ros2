@@ -29,7 +29,7 @@ mast_y   = 38;
 well_bolt_y = [-22, 22];
 tower_d  = 10;
 floor_x  = [-107, 86];
-floor_wire_hole = [[-108, -100], [-28, 28]];
+floor_wire_hole = [[-108, -96], [-32, 32]];
 drv_access = [[33, 70], [-30, 30]];   // over the deck cut-out in front of the ESP32 driver board   // behind the mast: deck I/O wires → rear bulkhead
 floor_split = -12;          // each floor half is two pieces (bed limit); joined by an X-splice strap underneath
 xsplice_bolts = [for (dx = [-6, 6], y = [30, 70]) [floor_split + dx, y]];
@@ -377,7 +377,7 @@ module rear_tower() {
         // zip-tie slots through the mast legs (lidar USB, OLED, antennas run up/down here)
         for (s = [-1, 1], z = [50, 90, 130]) translate([mast_x[0] - 1, s * mast_y - 1.75, z]) cube([mast_x[1] - mast_x[0] + 2, 3.5, 2]);
         // cable pass through the beam for the lidar / E-stop wiring
-        translate([beam_x[0] - 1, -10, beam_z[0] - 1]) cube([beam_x[1] - beam_x[0] + 2, 20, 30]);
+        translate([beam_x[0] - 1, -15, beam_z[0] - 1]) cube([beam_x[1] - beam_x[0] + 2, 30, 30]);
     }
 }
 
@@ -483,7 +483,7 @@ module fan_bracket() {
 lidar_holes_deck = [for (h = lidar_holes) [lidar_xc + h[0], h[1]]];
 well_x = [lidar_xc - (lidar_L - lidar_axis_from_head) - 3, lidar_xc + lidar_axis_from_head + 3];
 well_y = 43;                             // 5 mm side gaps so the tail ribbon can run forward beside the base
-well_cable_hole = [[-112, -104], [30, 40]];   // inside the body, behind the TX2 rear edge
+well_cable_hole = [[-114, -102], [27, 42]];   // inside the body, behind the TX2 rear edge
 well_wall = 2.4;
 module lidar_well() {
     well_top_bosses();   // take the top plate's rear screws (parts/frame.scad)

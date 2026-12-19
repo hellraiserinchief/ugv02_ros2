@@ -175,7 +175,7 @@ The nose caps still need supports touching the build plate only, for the undercu
 | Level (z) | What sits there |
 |---|---|
 | 0 | UGV02 deck plate. The 20 × 10 side rails sit at Y ±101.5, X ±72 |
-| 0–10 | **Raceway**: the gap under the floor, used for cables. Pass-holes at the rear, nose-left, left and right-rear |
+| 0–10 | **Raceway**: the gap under the floor, used for cables. Pass-holes at the rear (12 × 64), nose-left (14 × 16), left (18 × 14) and right-rear (18 × 16), big enough to feed USB-A, barrel and JST plugs through |
 | 10–14 | **Floor**: four pieces (left/right × rear/front of X −12), bolted to the rail slots with M3 drop-in T-nuts and joined by straps underneath (one along Y = 0, one across each X −12 joint). Hex-lightened when `hex_lighten` is on. **Front frame** under the nose |
 | 10–14 | **Driver-board access hole** in the floor (X 33…70, Y ±30). It sits over the deck cut-out where the ESP32 board's two USB-C ports (ESP32 and LIDAR) face forward. Cables drop into the raceway here; lift the battery (2 hoops, 4 screws) to reach the board |
 | 14–59 | LiFePO4 155 × 75 × 45, lying flat, left of centre (X −85…70, Y −15…60) |

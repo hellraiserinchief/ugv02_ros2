@@ -13,12 +13,13 @@
 C_PWR = [0.85, 0.1, 0.1]; C_USB = [0.15, 0.35, 0.95]; C_SIG = [0.95, 0.8, 0.1];
 C_AUD = [0.1, 0.75, 0.3];  C_SATA = [0.6, 0.2, 0.8];  C_ROV = [1, 0.5, 0.05]; C_RF = [0.85, 0.7, 0.2];
 
-// floor pass-holes into the raceway: [x, y, w(x), h(y)]
+// floor pass-holes into the raceway: [x, y, w(x), h(y)]; sized so a USB-A,
+// barrel or JST plug passes through, not just the bare cable
 floor_passes = [
-    [-104, 0, 8, 56],     // rear: under the rear tower notch (deck I/O wiring, power)
-    [79, 40, 10, 8],      // nose-left: power up to the buck converter
-    [60, 56, 10, 8],      // left: left speaker lead from the amp
-    [-80, -60, 10, 8],    // right-rear: amp → left speaker via the raceway
+    [-102, 0, 12, 64],    // rear: under the rear tower notch (deck I/O wiring, power)
+    [77, 44, 14, 16],     // nose-left (clear of the screw at [80, 30]): power up to the buck converter
+    [60, 56, 18, 14],     // left: left speaker lead from the amp
+    [-80, -60, 18, 16],   // right-rear: amp → left speaker via the raceway
 ];
 
 // [name, colour, diameter, waypoints, note]
