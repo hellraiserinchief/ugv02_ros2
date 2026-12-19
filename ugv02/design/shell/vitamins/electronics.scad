@@ -69,6 +69,12 @@ lidar_holes = [[28, 28], [28, -28], [-42, 20], [-42, -20]];   // Ø3 through; he
 lidar_boss_d = 32; lidar_boss_drop = 6;      // EST: motor boss hangs below the mounting face
 lidar_boss_x = -42;                           // EST: boss sits at the tail, between the 40-apart holes
 lidar_scan_h = 37;                            // EST: scan plane above the mounting face
+// 7-pin interface header (GND RX TX V5 GND MOTOCTL VMOTO) on the underside, at the LEFT
+// edge (+Y), about level with the rotation axis; the plug goes in from below.
+// Measured: 22 × 10 mm, starting 18 mm forward of the tail-left standoff, its outer
+// side in line with that standoff's outer side (standoff taken as Ø5).
+lidar_conn = [[-42 + 2.5 + 18, -42 + 2.5 + 18 + 22], [20 + 2.5 - 10, 20 + 2.5]];   // local X span, Y span
+lidar_conn_drop = 10;                         // EST: header + mated plug below the mounting face; wires then bend forward
 
 module rplidar_a1() {
     color([0.15, 0.15, 0.15]) {
@@ -76,6 +82,8 @@ module rplidar_a1() {
         translate([lidar_boss_x, 0, -lidar_boss_drop]) cylinder(d = lidar_boss_d, h = lidar_boss_drop);
         cylinder(d = lidar_head_d, h = 26);
     }
+    color("white") translate([lidar_conn[0][0], lidar_conn[1][0], -lidar_conn_drop])
+        cube([lidar_conn[0][1] - lidar_conn[0][0], lidar_conn[1][1] - lidar_conn[1][0], lidar_conn_drop]);
     color([0.3, 0.3, 0.32]) translate([0, 0, 26]) cylinder(d = lidar_head_d, h = lidar_H - 26 - lidar_boss_drop);
     if (show_scan) color([1, 0, 0, 0.2]) translate([0, 0, lidar_scan_h]) cylinder(r = 160, h = 0.3);   // scan plane (preview aid)
 }

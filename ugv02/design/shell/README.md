@@ -303,7 +303,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 4. Run the under-floor cables (see below) **before** anything else goes on the floor. That includes the ESP32 USB through the driver-board access hole.
 5. Bolt the hub to the right floor with the amp on its lid. Put the **battery hoops** over the LiFePO4, then screw the SSD to the hoop bridges. Fit the buck, the **Kinect bracket** and the **speaker pods**.
 6. Fit the **TX2 carrier** on the towers (4 × M3 × 12; the front-left corner also clamps the **fan bracket**). Connect the right-angle DC plug and the down-angle USB.
-7. Bolt the **lidar well** onto the rear-tower beam (2 × M3 × 12), then mount the lidar from below (4 × M2.5) and run its ribbon to the cable hole. Strap the Kinect onto its shelf.
+7. Bolt the **lidar well** onto the rear-tower beam (2 × M3 × 12), then plug the 7-pin cable into the lidar's underside connector (left side with the head pointing forward, 18 mm forward of the tail-left standoff) and feed the plug down through the slot in the well floor, then mount the lidar from below (4 × M2.5). The wires bend forward over the notch in the rear-tower beam into the body. Strap the Kinect onto its shelf.
 8. **Frame:** screw the four former halves to the floor, then the longerons to the formers, then the top plate (4 countersunk M3). Press the TPU strips into the formers' seat grooves.
 9. **Caps:** fit the tail halves (rest on the bulkhead, 2 M3 each) and the nose halves (front-frame hooks, 2 M3 each). The ReSpeaker mount goes on the left nose half; plug its USB and audio first.
 10. **Panels:** upper panels onto their magnets, then lower panels (tongues into the floor lip, then swing onto the magnets).
@@ -318,7 +318,7 @@ These runs are drawn in colour in `internals_iso.png` (`show_cables=true`; the w
 | E-stop → **buck** (nose) | Down the rear pass-hole, along the raceway, up the nose-left pass-hole |
 | Buck 5 V → hub DC, amp, fan, Kinect (+ its 3.3 V / 1.8 V regulators) | Short runs in the nose and right floor. The fan can also take 5 V from J21 |
 | TX2 USB3 → hub in | Down-angle plug at the left edge, down past the battery's front end to the hub's +Y input face |
-| Hub → **RPLidar** | Up behind the TX2 rear edge to the lidar well's cable hole. The lidar's 7-pin ribbon runs forward from its tail connector beside the base |
+| Hub → **RPLidar** | The 7-pin cable plugs into the lidar's underside (left side, 18 mm forward of the tail-left standoff, outer edge in line with it) through a slot in the well floor, runs forward over a notch in the rear-tower beam, then down behind the TX2 rear edge to the USB adapter and the hub. The plug's depth below the standoffs is still estimated (10 mm) |
 | TX2 micro-USB **OTG** → **ESP32** | From the OTG port on the TX2's left edge, down the left wall, through the left pass-hole, along the raceway and down the driver-board access hole to its USB-C port |
 | Hub → **Kinect** | Forward along the right floor and up beside the Kinect bracket |
 | Hub → **ReSpeaker** | Forward along the right floor and up into the nose, into the pod's slot (down-angle micro-USB). **Leave a service loop or a USB joint**: the front halves lift off |

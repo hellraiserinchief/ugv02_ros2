@@ -151,6 +151,9 @@ module bulkhead_window() {
 module mast_opening() {   // the sunken lidar well passes through the plateau here
     translate([well_hole[0][0], well_hole[1][0], well_floor[0] - 1])
         cube([well_hole[0][1] - well_hole[0][0], well_hole[1][1] - well_hole[1][0], 60]);
+    // room for the lidar's plug, which hangs below the well floor
+    translate([lidar_xc + lidar_conn[0][0] - 3, lidar_conn[1][0] - 2, lidar_mount_z - lidar_conn_drop - 3])
+        cube([lidar_conn[0][1] - lidar_conn[0][0] + 6, lidar_conn[1][1] - lidar_conn[1][0] + 4, 20]);
 }
 module kinect_slot() {    // the Kinect bar passes through the nose as a chin
     translate([kinect_c[0] - kinect_dims[0] / 2 - 4, -RR / 2, kinect_c[2] - 4]) cube([RR, RR, kinect_dims[2] + 6]);

@@ -26,7 +26,7 @@ beam_x   = [-97, -88];                  // top beam X span
 beam_top = well_floor[0] - 0.5;         // the lidar well bolts straight onto the beam
 beam_h   = 8;
 mast_y   = 38;
-well_bolt_y = [-22, 22];
+well_bolt_y = [-27, 29];   // clear of the beam cable pass and the lidar connector slot
 tower_d  = 10;
 floor_x  = [-107, 86];
 floor_wire_hole = [[-108, -96], [-32, 32]];
@@ -377,7 +377,9 @@ module rear_tower() {
         // zip-tie slots through the mast legs (lidar USB, OLED, antennas run up/down here)
         for (s = [-1, 1], z = [50, 90, 130]) translate([mast_x[0] - 1, s * mast_y - 1.75, z]) cube([mast_x[1] - mast_x[0] + 2, 3.5, 2]);
         // cable pass through the beam for the lidar / E-stop wiring
-        translate([beam_x[0] - 1, -15, beam_z[0] - 1]) cube([beam_x[1] - beam_x[0] + 2, 30, 30]);
+        translate([beam_x[0] - 1, -21, beam_z[0] - 1]) cube([beam_x[1] - beam_x[0] + 2, 26, 30]);
+        // notch under the lidar's connector: the plug sits here and its wires bend forward
+        translate([beam_x[0] - 1, lidar_conn[1][0] - 2, lidar_mount_z - lidar_conn_drop - 1.5]) cube([beam_x[1] - beam_x[0] + 2, lidar_conn[1][1] - lidar_conn[1][0] + 4, 20]);
     }
 }
 
@@ -513,7 +515,11 @@ module lidar_well() {
         }
         // motor boss + cable exit (the lidar cable leaves at the tail)
         translate([lidar_xc + lidar_boss_x, 0, well_floor[0] - 1]) cylinder(d = lidar_boss_d + 3, h = 10);
-        // lidar cable hole (the 7-pin ribbon runs forward from the tail connector beside the base)
+        // slot under the lidar's 7-pin connector (left edge, near the axis): the plug goes in
+        // from below through here, and its wires run forward over the beam notch into the body
+        translate([lidar_xc + lidar_conn[0][0] - 3, lidar_conn[1][0] - 2, well_floor[0] - 1])
+            cube([lidar_conn[0][1] - lidar_conn[0][0] + 6, lidar_conn[1][1] - lidar_conn[1][0] + 4, 10]);
+        // spare cable hole behind the TX2 rear edge
         translate([well_cable_hole[0][0], well_cable_hole[1][0], well_floor[0] - 1])
             cube([well_cable_hole[0][1] - well_cable_hole[0][0], well_cable_hole[1][1] - well_cable_hole[1][0], 10]);
         // drain/vent slots in the floor
