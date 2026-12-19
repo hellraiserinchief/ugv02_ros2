@@ -119,15 +119,14 @@ module print_part(p) {
     if (p == "speaker_pod_left")  translate([0, 0, -floor_top]) speaker_pod(1);    // as installed: foot on the bed
     if (p == "speaker_pod_right") translate([0, 0, -floor_top]) speaker_pod(-1);
     // speaker cups print flange-down: undo at_speaker, then flip so the flange is on the bed
-    if (p == "speaker_cup") translate([0, 0, -3]) rotate([180, 0, 0]) speaker_cup_local();   // x2, flange on the bed
+    if (p == "speaker_cup") translate([0, 0, 3 + (spk_depth - 1) + spk_cup_wall]) speaker_cup_local();   // x2, closed end on the bed
     if (p == "respeaker_cover") translate([0, 0, rs_cover_h]) rotate([180, 0, 0]) respeaker_cover_local();   // top on the bed
-    if (p == "fan_bracket") translate([0, 0, -tx2_top_z]) fan_bracket();            // as installed: pad + plate on the bed
+    if (p == "fan_bracket") translate([0, 0, -(fan_c[0] + 5)]) rotate([0, -90, 0]) fan_bracket();   // fan plate flat on the bed
     if (p == "lidar_well") translate([0, 0, -well_floor[0]]) lidar_well();
-    if (p == "kinect_bracket") translate([0, 0, -floor_top]) kinect_bracket();
-    // front and side panels print upside down (top on the bed); the side front halves
-    // stop at the canopy seam, so they sit on that flat edge instead
-    for (n = ["left_r", "right_r"])
-        if (p == str("panel_", n)) translate([0, 0, sh_top_z]) rotate([180, 0, 0]) panel(n, false);
+    if (p == "kinect_bracket") translate([0, 0, kinect_c[2]]) rotate([180, 0, 0]) kinect_bracket();   // upside down: shelf on the bed
+    // side front halves sit on their flat canopy-seam edge
+    for (n = ["left_r", "right_r"])   // standing on the flat rear-seam face: half the overhang of top-down
+        if (p == str("panel_", n)) translate([0, 0, -seam_rear_x]) rotate([0, -90, 0]) panel(n, false);
     // front halves lie on their flat centreline cut (Y = 0); the ReSpeaker pod rises above the plateau
     for (k = [false, true]) {
         if (p == str("panel_front_l", k ? "_kinect" : "")) rotate([90, 0, 0]) panel("front_l", k);

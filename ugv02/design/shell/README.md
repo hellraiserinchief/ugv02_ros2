@@ -193,15 +193,17 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | `rear_tower` | 1 | upright, as installed | small, under the E-stop plate's bottom edge |
 | `battery_hoop` | 2 | on its side | none |
 | `speaker_pod_left/right` | 1 + 1 | as installed (foot on the bed, plate 5° off vertical) | none |
-| `speaker_cup` | 2 | flange on the bed | none (sealed back box: protects the cone and magnet, keeps loose screws off the magnet, improves bass) |
+| `speaker_cup` | 2 | closed end on the bed (flange at the top) | none (sealed back box: protects the cone and magnet, keeps loose screws off the magnet, improves bass) |
 | `respeaker_cover` | 1 | top on the bed | none (faceted grille cap over the bare ReSpeaker board on the nose pod) |
-| `fan_bracket` | 1 | as installed (foot pad + plate edge on the bed) | none |
+| `fan_bracket` | 1 | fan plate flat on the bed, arm up | none |
 | `lidar_well` | 1 | as installed (floor on the bed) | none |
-| `kinect_bracket` | 1 | as installed (feet on the bed), only with the Kinect | small, under the shelf |
+| `kinect_bracket` | 1 | upside down, shelf on the bed; only with the Kinect | none |
 | `panel_front_l`, `panel_front_r` (or `…_kinect`) | 1 each | lying on their flat centreline cut face (the ReSpeaker pod rises above the top, so they can't go upside down) | tree supports touching the build plate only |
-| `panel_left_r`, `panel_right_r` | 1 each | **upside down**, top on the bed | tree supports touching the build plate only |
+| `panel_left_r`, `panel_right_r` | 1 each | standing on the flat rear-seam face (half the overhang of top-down) | tree supports touching the build plate only |
 | `panel_left_f`, `panel_right_f` | 1 each | upside down, on their flat canopy-seam edge | tree supports touching the build plate only |
-| `panel_rear_l`, `panel_rear_r` | 1 each | upright, as installed | small, under the seam ribs |
+| `panel_rear_l`, `panel_rear_r` | 1 each | upright, as installed: only ~1.3 cm² touches the bed, so **use a 5–8 mm brim** | small, under the seam ribs |
+
+`slice.py` and SuperSlicer's command line never rotate a part; they only drop it onto the bed. So the orientations above come from `print_part()` in `ugv02_shell.scad`. Each was picked by testing every large flat face as the bed face for most bed contact and least overhang.
 
 **Print a test coupon first:** one magnet pocket, one M3 nut trap and a rail-clamp hole. Check the 0.25 mm PETG fit before committing 20 h of panels.
 
