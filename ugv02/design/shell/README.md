@@ -32,6 +32,7 @@ Other views are in `renders/`: `assembled_rear`, `assembled_side`, `assembled_to
 | `frames.yaml` | Sensor poses for the URDF (`laser_frame`, `camera_link`, `kinect_link`, `respeaker_link`, speakers) |
 | `render.sh` | Exports every print-oriented STL to `stl/` (gitignored), checks bed fit, renders `renders/*.png` |
 | `slice.py` | Slices `stl/` into `gcodes/` (gitignored) with SuperSlicer, checking the profiles match |
+| `templates.scad`, `make_pdfs.py` | 1:1 paper templates (DXF/SVG, plus one numbered A4 PDF) of key slices for checking sizes |
 | `../tools/` | Pure-Python helpers: `dxf_holes.py` (deck features from the DXF), `stl_bbox.py` (bed check), `stl_islands.py` (lists collision pieces) |
 
 ## Commands
@@ -65,6 +66,31 @@ python3 -I ../tools/stl_bbox.py 175 155 165 stl/*.stl    # bed check on any STLs
 ```
 
 `render.sh` uses whatever is in `params.scad`; the `part` names are listed in `PARTS` in `ugv02_shell.scad`.
+
+### Paper templates (1:1 DXF/SVG)
+
+```bash
+./render.sh templates      # templates/<name>.dxf + .svg, and templates/pdf/templates.pdf (all git-ignored)
+./make_pdfs.py             # just the PDF again, from the existing SVGs
+```
+
+**To print:** open `templates/pdf/templates.pdf` in a PDF viewer (Evince is installed). It's one file: an index page (template number T01–T10, the printed parts it checks, which sheet it's on), then the sheets. Templates are packed several to an A4 sheet at true size, some rotated 90°, each labelled with its number. Print with scaling set to **"Actual size" / 100 %**, never "Fit to page", and measure the 50 mm bar on the sheet. It reads about 50.6 mm end to end: 50 mm plus the 0.5 mm end tick and the thin outline. Templates bigger than A4 are tiled over several sheets with a 15 mm overlap: cut along the dashed line and tape them edge to edge. `make_pdfs.py` uses headless Chrome.
+
+Slices through the real part geometry, to print at **100 % (actual size, no "fit to page")** and lay the hardware on. Each has a 50 mm scale bar, so measure it first. Reference shapes (board outlines, the lidar head circle, SSD screw marks) show as thin lines or cut lines.
+
+| Template | Check |
+|---|---|
+| `deck` | lay on the UGV02 deck: outline, every hole, the side-rail lines |
+| `floor_left`, `floor_right` | floor plates: rail bolts, deck feet, pass-holes, driver-board access hole |
+| `tx2_towers` | lay the TX2 carrier on the outline: its 4 holes should sit on the towers |
+| `ssd_hoops` | lay the SSD on the outline: its 4 bottom holes should hit the crosses |
+| `lidar_well` | lay the A1 on it, head on the circle: its 4 holes and motor boss should line up |
+| `respeaker` | the board's outline and 3 holes, and the cover footprint |
+| `speaker` | the driver's cut-out and 44.5 mm screw square, and the back-cup flange |
+| `fan` | the 40 mm fan's holes (32 mm apart) |
+| `bulkhead` | the rear I/O plate seen from behind: switch, DC port, button, OLEDs, antennas |
+
+The DXFs open in LibreCAD/Inkscape and the SVGs print from a browser (set the scale to 100 %).
 
 ### OpenSCAD: collision checks
 
@@ -231,6 +257,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | 40 × 40 × 10 mm 5 V fan | 1 | front intake behind the canopy grille, blows back over the carrier |
 | Kinect v1 (Xbox 360), stripped | 1 | tilt motor and base removed; strapped to the bracket shelf with velcro through its slots |
 | 3.3 V and 1.8 V regulator boards (LDO or mini buck, ≥ 0.5 A each) | 1 + 1 | Kinect lite power: the stripped board needs 5 V (from the buck), 3.3 V and 1.8 V. They sit on the Kinect bracket shelf |
+| Low-voltage cutoff board, adjustable, ≥ 5 A | 1 | **needed: the pack has no BMS**; set to 11.6–12.0 V, after the fuse |
 | INA219 breakout (0x40), swap its shunt to 0.05 Ω | 1 | in the battery + line after the 5 A slow-blow fuse; shares the TX2's J21 I²C and 3.3 V with the OLED (OLED 0x3C) |
 | 50 mm full-range drivers (4–8 Ω, 25 mm deep, 44.5 mm square hole pattern) | 2 | |
 | PAM8403 2 × 3 W amp board | 1 | **needed**: the 50 mm drivers are passive and the ReSpeaker jack is only a headphone/line output |
@@ -307,6 +334,25 @@ These are estimates where no official drawing was found. Each one is a single pa
 - ReSpeaker v2.0: Seeed wiki drawing.
 - USB-HUB-4U: Waveshare outline drawing.
 - 2.5" SSD: SFF-8201.
+
+## Battery and charging
+
+The pack is a ProRange 12.8 V 6000 mAh **4S LiFePO4 with no BMS** (the "protected" label on it is wrong). Three ~12 cm leads leave the top face at the middle of one short edge:
+- a **female barrel socket**: robot power, and the charging lead;
+- the **5-pin JST-XH balance lead**;
+- the red main connector, which isn't used: insulate it and tuck it away.
+
+**Mounting:** fit the pack with its lead edge toward the **rear**. The leads run under the TX2 board's rear edge to a parking spot on the floor in the **left-rear corner** (x ≈ −98, y ≈ 55–72), between the corner chamfer and the TX2's rear-left tower. There the barrel junction (battery socket ↔ robot power harness) and the balance plug stand upright, held by a zip tie through the floor slot.
+
+**Charging (iMax B6 mini):**
+1. Lift off `panel_left_r`: tilt it off its floor hooks against its four magnets, no tools.
+2. Unplug the barrel junction, which also powers the robot off, and connect the battery's barrel lead and balance lead to the B6 mini. A barrel-to-banana/XT60 adapter for the charger leads helps.
+3. Charge in **LiFe mode, 4S, balance charge** (3.6 V per cell, 14.4 V) at **2–3 A** (6 A is the pack's 1C maximum). The battery never moves.
+
+**No BMS means nothing protects the cells from over-discharge.**
+- **Hardware:** fit an adjustable **low-voltage cutoff (LVD) board** after the fuse, set to **11.6–12.0 V** (2.9–3.0 V per cell). It also cuts the hub, buck and amp, which software can't.
+- **Software:** the power node should warn at about 12.4 V and shut the TX2 down at about 12.0 V (from the INA219's bus voltage), before the LVD trips.
+- **Balance:** the INA219 sees only the pack total, so the B6 mini's balance charge is what keeps the cells even. Balance-charge every time.
 
 ## Power: fuse and INA219
 

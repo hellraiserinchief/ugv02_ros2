@@ -34,7 +34,8 @@ drv_access = [[33, 70], [-30, 30]];   // over the deck cut-out in front of the E
 floor_split = -12;          // each floor half is two pieces (bed limit); joined by an X-splice strap underneath
 xsplice_bolts = [for (dx = [-6, 6], y = [30, 70]) [floor_split + dx, y]];
 splice_x = [-80, -30, 20];   // the strap stops short of the driver-board access hole
-tie_slots = [[-60, 53, 0], [-20, 53, 0], [20, 53, 0], [40, -62, 0], [70, 40, 90]];
+tie_slots = [[-60, 53, 0], [-20, 53, 0], [20, 53, 0], [40, -62, 0], [70, 40, 90],
+             [-90, 61, 0]];   // last: tie for the parked charge leads, left-rear corner
 splice_dy = 6;
 rail_bolts_x = [-55, 0, 55];
 deck_feet = concat(deck_m3_holes, deck_pi_grid);
@@ -402,20 +403,26 @@ module battery_hoop() {   // at origin X; spans the battery in Y
 // ================================================================ speaker pod
 // A frame plate parallel to the lower chine facet, just inside the skin, with a
 // foot screwed to the floor.
+// The pod's frame plate, in the speaker's own frame (also drawn by the "speaker" template)
+module speaker_plate_local() {
+    difference() {
+        translate([-28, -28, -3]) cube([56, 56, 3]);
+        translate([0, 0, -5]) cylinder(d = 48, h = 10);
+        // speaker screws pass through the plate into the back cup's flange
+        for (x = [-1, 1], y = [-1, 1]) translate([x * spk_hole_sq / 2, y * spk_hole_sq / 2, -10])
+            cylinder(d = m3_clear, h = 20);
+    }
+}
 module speaker_pod(s) {
     difference() {
         union() {
-            at_speaker(s) translate([-28, -28, -3]) cube([56, 56, 3]);
+            at_speaker(s) speaker_plate_local();
             // foot: from the bottom edge of the frame plate (local +Y points down) to the floor
             hull() {
                 at_speaker(s) translate([-28, 25, -3]) cube([56, 3, 3]);
                 translate([spk_x(s) - 20, s > 0 ? 62 : -78, floor_top]) cube([40, 16, 3]);
             }
         }
-        at_speaker(s) translate([0, 0, -5]) cylinder(d = 48, h = 10);
-        // speaker screws pass through the plate into the back cup's flange
-        at_speaker(s) for (x = [-1, 1], y = [-1, 1]) translate([x * spk_hole_sq / 2, y * spk_hole_sq / 2, -10])
-            cylinder(d = m3_clear, h = 20);
         for (dx = [-14, 14]) translate([spk_x(s) + dx, s * 70, floor_top - 1]) {
             cylinder(d = m3_clear, h = 20);
             translate([0, 0, 4]) cylinder(d = m3_head_d + 0.6, h = 40);

@@ -6,18 +6,7 @@
 //
 // Parts: see PARTS below. render.sh exports every STL and the PNG views.
 
-include <params.scad>
-include <lib/fasteners.scad>
-include <lib/magnets.scad>
-include <lib/facets.scad>
-include <lib/styles.scad>
-include <lib/panels.scad>
-include <vitamins/ugv02.scad>
-include <vitamins/misc.scad>
-include <vitamins/electronics.scad>
-include <parts/structure.scad>
-include <vitamins/cables.scad>
-include <parts/panels.scad>
+include <common.scad>   // shared include list: keep it in one place
 
 part = "assembly";        // or one of PARTS
 show_vitamins = true;
@@ -80,6 +69,7 @@ module vitamins() {
     color([0.2, 0.21, 0.23]) render(convexity = 4) ugv02();
     translate(ex([0, 0, 75])) {
         translate([batt_c[0], batt_c[1], floor_top]) lifepo4();
+        charge_leads_parked();
         translate(ex([0, 0, 40])) translate([ssd_c[0], ssd_c[1], hoop_top]) ssd();
     }
     translate(ex([0, -70, 30])) translate([hub_c[0], hub_c[1], floor_top]) rotate(180) usb_hub4u();   // A ports face −Y

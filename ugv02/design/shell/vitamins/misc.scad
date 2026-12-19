@@ -4,8 +4,24 @@
 // LiFePO4 pack lying flat. User spec is 75 h × 155 w × 45 d; lying flat its
 // footprint is 155 × 75 and it stands 45 tall. Origin: bottom centre.
 batt_dims = [155, 75, 45];
+// ProRange 12.8 V 6000 mAh LiFePO4 4S, NO BMS (the "protected" label is wrong).
+// Three ~12 cm leads leave the top face at the middle of one short edge, which
+// faces the rear (−X): a female barrel socket (robot power, and the charge lead),
+// the 5-pin JST-XH balance lead, and the red main connector. Charged on an iMax
+// B6 mini via barrel + balance.
 module lifepo4() {
     color([0.2, 0.35, 0.6]) translate([-batt_dims[0] / 2, -batt_dims[1] / 2, 0]) cube(batt_dims);
+    color([0.1, 0.1, 0.1]) translate([-batt_dims[0] / 2 + 2, -6, batt_dims[2]]) cube([8, 12, 5]);   // lead exit
+}
+
+// Charge leads parked in the left-rear corner (zip-tied to the floor): the barrel
+// junction (battery socket + robot harness plug) and the JST-XH balance plug.
+charge_park = [-98, 55, floor_top];    // standing up between the rear corner chamfer and the TX2 rear-left tower (x −86.7)
+module charge_leads_parked() {
+    translate(charge_park) {
+        color([0.1, 0.1, 0.1]) cube([11, 11, 30]);                  // barrel socket + plug, mated, standing up
+        color("white") translate([1, 12, 0]) cube([6, 6, 15]);      // balance plug, standing up beside it
+    }
 }
 
 // 2.5" SATA SSD (SFF-8201): 100 × 69.85 × 7. Bottom M3 holes are 14 and 90.6

@@ -26,8 +26,11 @@ floor_passes = [
 // SSD on the battery hoops, hub flat on the right floor (A ports −Y, input +Y), amp on the
 // hub lid, lidar sunk in a well at the rear, Kinect bar across the nose.
 cables = [
-    ["battery → fuse → INA219 shunt → E-stop (NC) → TX2 DC jack", C_PWR, 5,
-        [[-85, 40, 50], [-94, 30, 60], [-94, 20, 90], [-62, estop_c[1], estop_c[2]], [-66, 6, 100],
+    ["battery barrel + balance leads → parked at the left-rear corner (12 cm)", C_PWR, 5,
+        [[-84, 22.5, 60], [-92, 45, 62], [-93, 58, 46]],
+        "under the TX2 board's rear edge, zip-tied to the floor by the left wall: lift panel_left_r to charge"],
+    ["barrel junction → fuse → INA219 shunt → LVD → E-stop (NC) → TX2 DC jack", C_PWR, 5,
+        [[-93, 61, 14], [-94, 50, 20], [-94, 30, 62], [-94, 20, 90], [-62, estop_c[1], estop_c[2]], [-66, 6, 100],
          [-70, 89, 92], [60, 90, 86], [73.5, 89, 80]],
         "5.5×2.5 RIGHT-ANGLE barrel plug at the TX2 (left edge). Fuse + XT60 at the battery."],
     ["switched power → buck (nose) via raceway", C_PWR, 5,

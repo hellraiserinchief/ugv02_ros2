@@ -34,6 +34,17 @@ options() {   # shell shape options: pictures only, no collision checks
   done
 }
 
+templates() {   # 1:1 paper templates (DXF + SVG) of key slices, see templates.scad
+  mkdir -p templates
+  local names
+  names=$(python3 -I -c 'import re,sys; s=open(sys.argv[1]).read(); print(" ".join(re.findall(r"\[\s*\"([a-z_0-9]+)\",", re.search(r"^TEMPLATE_INFO = \[(.*?)\];", s, re.S|re.M).group(1))))' templates.scad)
+  for t in $names; do
+    "$OPENSCAD" -D "template=\"$t\"" -o "templates/$t.dxf" templates.scad
+    "$OPENSCAD" -D "template=\"$t\"" -o "templates/$t.svg" templates.scad
+  done
+  python3 -I make_pdfs.py   # printable A4 PDFs at 1:1 (needs google-chrome)
+}
+
 part() {
   mkdir -p stl
   echo ">> $1"
@@ -43,8 +54,10 @@ part() {
 case "${1:-all}" in
   views) views ;;
   options) options ;;
+  templates) templates ;;
   all)   for p in $PARTS; do part "$p"; done
          python3 -I ../tools/stl_bbox.py $BED stl/*.stl
-         views ;;
+         views
+         templates ;;   # paper templates + PDF, so they never lag the STLs
   *)     part "$1"; python3 -I ../tools/stl_bbox.py $BED "stl/$1.stl" ;;
 esac

@@ -24,6 +24,11 @@ module camera_window() {   // FOV pyramid from the lens forward, clipped at the 
         faces = [[0, 2, 1], [0, 3, 2], [0, 4, 3], [0, 1, 4], [1, 2, 3, 4]]);
     }
 }
+// Everything behind the camera opening, out to rib depth: the window cone narrows
+// toward the lens, so on its own it leaves seam ribs hanging inside the hole.
+module camera_tunnel() {
+    hull() for (d = [0, skin + rib_depth + 3]) translate([-d, 0, 0]) intersection() { camera_window(); shell_skin(); }
+}
 module fan_grille() {
     for (dz = [-15 : 6 : 15]) translate([fan_c[0] + 8, fan_c[1] - 17, fan_c[2] + dz - 1.6]) cube([60, 34, 3.2]);
 }
@@ -183,8 +188,8 @@ module panel(name, kinect = with_kinect) {
             }
             translate([-RR, -RR, floor_top - 1]) cube([2 * RR, 2 * RR, lip_h + 1]);
         }
-        if (base == "front") { camera_window(); fan_grille(); respeaker_cuts(); if (kinect) kinect_slot(); }
-        if (base == "left" || base == "front") camera_window();
+        if (base == "front") { camera_window(); camera_tunnel(); fan_grille(); respeaker_cuts(); if (kinect) kinect_slot(); }
+        if (base == "left" || base == "front") { camera_window(); camera_tunnel(); }
         if (base == "left")  { speaker_grille(1);  if (!hex_lighten) shoulder_vents(1);  mast_opening(); estop_opening(); }
         if (base == "right") { speaker_grille(-1); if (!hex_lighten) shoulder_vents(-1); mast_opening(); estop_opening(); }
         if (base == "rear")  { bulkhead_window(); estop_opening(); if (!hex_lighten) rake_exhaust(); mast_opening(); }
