@@ -86,7 +86,7 @@ python3 -I ../tools/stl_islands.py /tmp/c1.stl                                  
 ./slice.py ... --kinect                             # include the Kinect variants and bracket
 ```
 
-It writes `gcodes/<printer>__<filament>__<print>/<part>.gcode` plus `summary.tsv` (git-ignored), applies the `QTY` multiples, and prints a time/filament table. It **stops with an error** if a profile doesn't exist, if the profiles don't match (non-FFF printer, `compatible_printers` / `compatible_prints` exclusions), or if a part is bigger than the printer's bed. It works around the `wipe_tower_extruder = 0` crash with temporary profile copies.
+It writes `gcodes/<printer>__<filament>__<print>/<part>.gcode` plus `summary.tsv` (git-ignored). With `--supports`, a part needed more than once is sliced as one copy, `<part>__print_x<N>.gcode`, to print N times, because SuperSlicer 2.7.61.8 segfaults when several copies are sliced with supports, applies the `QTY` multiples, and prints a time/filament table. It **stops with an error** if a profile doesn't exist, if the profiles don't match (non-FFF printer, `compatible_printers` / `compatible_prints` exclusions), or if a part is bigger than the printer's bed. It works around the `wipe_tower_extruder = 0` crash with temporary profile copies.
 
 ### SuperSlicer: print-time estimates (manual)
 
@@ -122,6 +122,8 @@ The PLA profile has no density, so SuperSlicer reports 0 g. Weight ≈ length (m
 | `iTopie-3mm-default` | 37 h 00 m, ≈ 710 g | 37 h 31 m, ≈ 672 g |
 | `iTopie-3mm-default-fast` | 28 h 47 m, ≈ 710 g | 30 h 15 m, ≈ 672 g |
 | `iTopie-3mm-default-fast-prototype` | 25 h 17 m, ≈ 542 g | 28 h 02 m, ≈ 541 g |
+
+**With automatic supports** (`slice.py --supports`, solid, no Kinect), which is closer to the real job: `default` **66 h 0 m** (≈ 1123 g), `-fast` **53 h 48 m** (≈ 1123 g), `-fast-prototype` **49 h 41 m** (≈ 937 g). The supports roughly double the panels: `panel_front_l`, `panel_left_r` and `panel_right_r` are about 7 h each on `-fast`.
 
 The longest parts (solid, `-fast`) are `panel_left_r` / `panel_right_r` at about 2 h 48 m, `rear_tower` 2 h 30 m, and `panel_front_l` / `panel_front_r` about 2 h 20 m. Each floor piece is about 1 h 25 m–1 h 40 m.
 

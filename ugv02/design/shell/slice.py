@@ -19,7 +19,10 @@ It warns about what it can't check (inherited presets, *_condition expressions).
 
 SuperSlicer 2.7.61.8's command line segfaults on `wipe_tower_extruder = 0`, so
 the profiles are loaded from temporary copies without that line (only when the
-wipe tower is off). Your own profiles are never modified.
+wipe tower is off). Your own profiles are never modified. It also segfaults when
+several copies are sliced with supports, so with --supports a part with qty > 1
+is sliced once as <part>__print_x<N>.gcode (print it N times) and its time and
+filament are multiplied by N.
 """
 import argparse
 import concurrent.futures as cf
@@ -223,16 +226,24 @@ def main():
             if a.supports:
                 cmd += ["--support-material", "--support-material-auto"]
             q = qty.get(part, 1)
-            if q > 1:
+            # SuperSlicer 2.7.61.8 segfaults on several copies + supports (--duplicate or --merge),
+            # so with supports one copy is sliced and its time/filament are multiplied by qty.
+            per_copy = a.supports and q > 1
+            if q > 1 and not per_copy:
                 cmd += ["--duplicate", str(q)]
             cmd += ["--center", f"{cx},{cy}", "-o", gc, stls[part]]
             r = subprocess.run(cmd, capture_output=True, text=True)
             if r.returncode != 0 or not os.path.isfile(gc):
+                if os.path.isfile(gc):
+                    os.remove(gc)   # a crash can leave a partial file behind
                 return part, q, None, None, (r.stdout + r.stderr)[-600:]
             tail = open(gc, errors="ignore").read()[-30000:]
             t = re.search(r"^; estimated printing time \(normal mode\) = (.+)$", tail, re.M)
             mm = re.search(r"^; filament used \[mm\] = ([\d.]+)", tail, re.M)
-            return part, q, secs(t.group(1)) if t else None, float(mm.group(1)) if mm else 0.0, None
+            k = q if per_copy else 1
+            if per_copy:
+                os.replace(gc, os.path.join(out_dir, f"{part}__print_x{q}.gcode"))
+            return part, q, (secs(t.group(1)) * k) if t else None, (float(mm.group(1)) * k) if mm else 0.0, None
 
         with cf.ThreadPoolExecutor(a.jobs) as ex:
             results = sorted(ex.map(job, parts))
@@ -251,7 +262,8 @@ def main():
             continue
         tot_t += s or 0; tot_mm += mm
         print("%-24s %4d %10s %9.1fm" % (p, q, fmt(s or 0), mm / 1000))
-        lines.append(f"{p}\t{q}\t{fmt(s or 0)}\t{mm / 1000:.2f}\t{p}.gcode")
+        name = f"{p}__print_x{q}.gcode" if (a.supports and q > 1) else f"{p}.gcode"
+        lines.append(f"{p}\t{q}\t{fmt(s or 0)}\t{mm / 1000:.2f}\t{name}")
     grams = tot_mm * area * dens / 1000
     print("%-24s %4s %10s %9.1fm  (≈ %.0f g at %.2f g/cm³)" % ("TOTAL", "", fmt(tot_t), tot_mm / 1000, grams, dens))
     lines.append(f"TOTAL\t\t{fmt(tot_t)}\t{tot_mm / 1000:.2f}\t≈{grams:.0f} g")
