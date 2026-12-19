@@ -56,7 +56,7 @@ openscad -D 'style="skirt"' options.scad                    # a shell shape opti
 ./render.sh                  # every STL into stl/, bed check (175 × 155 × 165), PNG views into renders/
 ./render.sh panel_left_r     # one part + its bed check
 ./render.sh views            # PNG views only
-STYLES="flare skirt" ./render.sh options   # shape-option renders into renders/options/
+STYLES="flare skirt" ./render.sh options   # shape-option renders into renders/options/ (git-ignored)
 
 # one part with overrides, without editing params.scad
 openscad -D 'part="panel_left_r"' -o stl/panel_left_r.stl ugv02_shell.scad
@@ -175,7 +175,7 @@ The longest parts (solid, `-fast`) are `panel_left_r` / `panel_right_r` at about
 | 62.5–69.5 | 2.5" SSD flat on the two battery-hoop bridges |
 | 72 | **Jetson TX2 carrier PCB** on 4 printed towers at its mini-ITX holes. It isn't rotated: the camera (E3326, flat on J22, sensor beside J26) looks forward at z 88.6, and the I/O edge (DC jack at the front-left corner, USB3, antennas) faces the rover's **left**. The board is shifted 4 mm right so right-angle plugs fit inside the left wall |
 | 76–88 | Chine and near-vertical wall (widest, ±101): room for the right-angle plugs on the TX2's left edge. The nose chin line is at z 76, with a large flat nose face (cut 32 mm back, leaning back 12°) |
-| 140 | Plateau (clear). The **ReSpeaker** sits on a faceted pod on the nose, tilted 45° to face forward-up, left of centre so it stays out of the TX2 camera's view. It has a grille cover; its plug edge faces forward-down, so down-angle plugs drop straight into the nose. Cover top ≈ z 156, below the lidar scan plane |
+| 140 | Plateau (clear). The **ReSpeaker** sits on a separate printed faceted mount (`respeaker_mount`) screwed onto the nose, tilted 45° to face forward-up, left of centre so it stays out of the TX2 camera's view. It has a grille cover; its plug edge faces forward-down, so down-angle plugs drop straight into the nose. Cover top ≈ z 156, below the lidar scan plane |
 | 122.6–142 | **Lidar well**: the lidar sits *in* the body at the rear, on a tray bolted to the rear-tower beam. Its floor clears the TX2 heatsink, and its tail overhangs the rear wall by about 32 mm |
 | 164.6 | RPLidar scan plane, clear of everything (plateau 140, ReSpeaker 145, antenna tips ≈ 145). Lidar top ≈ 177 |
 
@@ -196,7 +196,7 @@ The antennas sit low so the whips, swivelled up and 15° outboard, stay below th
   - **Bottom edges hook, they don't stick.** Each side and front panel has tongues on its bottom edge that go through windows in the floor lip (6 mm tall). Tilt the panel in tongues-first, then swing it upright; it can't lift off at the bottom. The rear panels rest on the I/O bulkhead.
   - **Ribs align.** Every seam has overlapping ribs, which take the sideways load and keep the panels flush.
   - **Magnets only stop lifting:** **18 magnets** (9 pairs) of Ø10 × 2, glued with CA into Ø10.25 × 2.2 pockets. The pairs sit at the front↔side seams (1 per side), the top spine (2), the rear↔side seams (1 per side), the side mid-seams (1 per side) and the nose centreline (1).
-  - The ReSpeaker pod is part of the front halves (it straddles their centre seam slightly); its screws help lock the two halves together.
+  - The ReSpeaker mount is a separate part. Its underside follows the nose facets, and 3 M3 screws from inside the front panel hold it. Remove them to lift the front halves off.
 
 **Magnet polarity:** each pocket with a small dimple beside it gets its magnet **N side out**, and each plain pocket gets **S side out**. Dimpled and plain pockets always face each other, so every pair attracts.
 
@@ -222,13 +222,14 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | `battery_hoop` | 2 | on its side | none |
 | `speaker_pod_left/right` | 1 + 1 | as installed (foot on the bed, plate 5° off vertical) | none |
 | `speaker_cup` | 2 | closed end on the bed (flange at the top) | none (sealed back box: protects the cone and magnet, keeps loose screws off the magnet, improves bass) |
-| `respeaker_cover` | 1 | top on the bed | none (faceted grille cap over the bare ReSpeaker board on the nose pod) |
+| `respeaker_mount` | 1 | top face on the bed (the underside that follows the nose faces up) | none |
+| `respeaker_cover` | 1 | top on the bed | none (faceted grille cap over the bare ReSpeaker board) |
 | `fan_bracket` | 1 | fan plate flat on the bed, arm up | none |
 | `lidar_well` | 1 | as installed (floor on the bed) | none |
 | `kinect_bracket` | 1 | upside down, shelf on the bed; only with the Kinect | none |
-| `panel_front_l`, `panel_front_r` (or `…_kinect`) | 1 each | lying on their flat centreline cut face (the ReSpeaker pod rises above the top, so they can't go upside down) | tree supports touching the build plate only |
-| `panel_left_r`, `panel_right_r` | 1 each | standing on the flat rear-seam face (half the overhang of top-down) | tree supports touching the build plate only |
-| `panel_left_f`, `panel_right_f` | 1 each | upside down, on their flat canopy-seam edge | tree supports touching the build plate only |
+| `panel_front_l`, `panel_front_r` (or `…_kinect`) | 1 each | upside down, top on the bed | tree supports touching the build plate only, for the nose undercut |
+| `panel_left_r`, `panel_right_r` | 1 each | lying on their big outer side face | **none**: only inside ribs and bosses overhang, as short bridges (`-fast`: about 3 h, vs about 6 h 50 m before with supports) |
+| `panel_left_f`, `panel_right_f` | 1 each | lying on their outer side face | none |
 | `panel_rear_l`, `panel_rear_r` | 1 each | upright, as installed: only ~1.3 cm² touches the bed, so **use a 5–8 mm brim** | small, under the seam ribs |
 
 `slice.py` and SuperSlicer's command line never rotate a part; they only drop it onto the bed. So the orientations above come from `print_part()` in `ugv02_shell.scad`. Each was picked by testing every large flat face as the bed face for most bed contact and least overhang.
@@ -248,7 +249,8 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | M3 × 4 | 4 | SSD bottom holes, up through the hoop bridges |
 | M3 × 12 | 2 | lidar well → rear-tower beam (nuts trapped in the beam) |
 | M2.5 × 8 + nuts | 4 | RPLidar → well (screws from below, nuts in the bosses) |
-| M2 × 16 | 3 | ReSpeaker cover → board → canopy bosses (the cover's posts clamp the board) |
+| M2 × 16 | 3 | ReSpeaker cover → board → mount bosses (the cover's posts clamp the board) |
+| M3 × 10 | 3 | ReSpeaker mount ← from inside the front panel (self-tap into the mount) |
 | M2 × 6 self-tap | 2 | amp |
 | M3 hex nuts | ~45 | |
 | 22 mm E-stop, **one** NC contact block | 1 | ≤ 30 mm deep behind the panel. A stacked second block hits the TX2 heatsink |
@@ -366,7 +368,7 @@ The usual INA219 0.1 Ω shunt tops out around 3.2 A, so a **0.05 Ω shunt** (6.4
 
 ## Shape options
 
-`options.scad` and `./render.sh options` render the shell styles from `lib/styles.scad` (skin only) into `renders/options/`. The chosen style ("current" body + flare nose with a larger flat face) is the one in `params.scad` (`shell_body()`). The other styles were drawn at the rev-1 heights.
+`options.scad` and `./render.sh options` render the shell styles from `lib/styles.scad` (skin only) into `renders/options/`, which is git-ignored: regenerate it to compare styles. The chosen style ("current" body + flare nose with a larger flat face) is the one in `params.scad` (`shell_body()`). The other styles were drawn at the rev-1 heights.
 
 ## Known compromises
 

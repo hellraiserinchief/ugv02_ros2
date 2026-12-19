@@ -55,7 +55,8 @@ case "${1:-all}" in
   views) views ;;
   options) options ;;
   templates) templates ;;
-  all)   for p in $PARTS; do part "$p"; done
+  all)   rm -f stl/*.stl   # no stale parts left behind from removed designs
+         for p in $PARTS; do part "$p"; done
          python3 -I ../tools/stl_bbox.py $BED stl/*.stl
          views
          templates ;;   # paper templates + PDF, so they never lag the STLs

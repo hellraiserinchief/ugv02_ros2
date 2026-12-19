@@ -19,7 +19,7 @@ TEMPLATE_INFO = [
     ["tx2_towers",  "floor_* towers",                          "lay the TX2 carrier on the outline: its 4 holes on the towers"],
     ["ssd_hoops",   "battery_hoop ×2",                         "lay the SSD on the outline: its 4 bottom holes on the crosses"],
     ["lidar_well",  "lidar_well",                              "lay the RPLidar A1, head on the circle: 4 holes + motor boss"],
-    ["respeaker",   "respeaker_cover + panel_front_l pod",     "ReSpeaker board outline + 3 holes; cover footprint"],
+    ["respeaker",   "respeaker_mount + respeaker_cover",       "ReSpeaker board outline + 3 holes; cover footprint"],
     ["speaker",     "speaker_pod_left/right, speaker_cup ×2",  "50 mm driver cut-out and 44.5 mm screw square"],
     ["fan",         "fan_bracket",                             "40 mm fan holes (32 mm apart)"],
     ["bulkhead",    "rear_tower",                              "rear I/O from behind: switch, DC port, button, OLEDs, antennas"],

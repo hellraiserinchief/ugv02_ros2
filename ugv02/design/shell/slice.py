@@ -141,6 +141,12 @@ def stl_bbox(path):
     return [mx[i] - mn[i] for i in range(3)]
 
 
+def part_list():
+    """The printable parts named in PARTS in ugv02_shell.scad (stray STLs in stl/ are ignored)."""
+    m = re.search(r"^PARTS = \[(.*?)\];", open(SCAD).read(), re.S | re.M)
+    return re.findall(r'"([a-z_0-9]+)"', m.group(1)) if m else []
+
+
 def quantities():
     m = re.search(r"^QTY = \[(.*?)\];", open(SCAD).read(), re.S | re.M)
     return {k: int(v) for k, v in re.findall(r'\["([a-z_]+)",\s*(\d+)\]', m.group(1))} if m else {}
@@ -200,7 +206,11 @@ def main():
             die(f"unknown parts {missing}; available: {', '.join(sorted(stls))}")
         parts = a.parts
     else:
-        parts = sorted(p for p in stls if a.kinect or not any(k in p for k in KINECT_ONLY))
+        known = set(part_list())
+        stray = sorted(p for p in stls if p not in known)
+        if stray:
+            warn(f"ignoring STLs that aren't in PARTS (stale?): {', '.join(stray)}")
+        parts = sorted(p for p in stls if p in known and (a.kinect or not any(k in p for k in KINECT_ONLY)))
     bx, by, bz = bed_size(pr)
     too_big = []
     for p in parts:
