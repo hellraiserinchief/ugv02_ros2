@@ -29,10 +29,7 @@ RR = 400;
 module box(x0, x1, y0, y1, z0, z1, g = 0)
     translate([x0 - g, y0 - g, z0 - g]) cube([x1 - x0 + 2 * g, y1 - y0 + 2 * g, z1 - z0 + 2 * g]);
 
-module region_front(g = 0) {
-    box(seam_front_x, RR, -RR, RR, -RR, RR, g);
-    box(seam_front_top_x, RR, -RR, RR, seam_front_top_z, RR, g);
-}
+module region_front(g = 0) box(seam_front_x, RR, -RR, RR, -RR, RR, g);
 module region_rear(g = 0) box(-RR, seam_rear_x, -RR, RR, -RR, RR, g);
 module region_side(s, g = 0) {   // s = +1 left, -1 right
     difference() {
@@ -40,9 +37,9 @@ module region_side(s, g = 0) {   // s = +1 left, -1 right
         region_front(-g);
     }
 }
-// Panels (each fits a 175 × 155 bed): front and rear split on the centreline,
-// sides split at X = seam_mid_x.
-PANELS = ["front_l", "front_r", "left_r", "left_f", "right_r", "right_f", "rear_l", "rear_r"];
+// Caps (each fits a 175 × 155 bed): nose and tail, split on the centreline. The
+// middle of the body is the frame + flat panels of parts/frame.scad.
+PANELS = ["front_l", "front_r", "rear_l", "rear_r"];
 module region(name, g = 0) {
     if (name == "front") region_front(g);
     else if (name == "rear") region_rear(g);
@@ -52,29 +49,12 @@ module region(name, g = 0) {
     else if (name == "front_r") intersection() { region_front(g); box(-RR, RR, -RR, 0, -RR, RR, g); }
     else if (name == "rear_l")  intersection() { region_rear(g);  box(-RR, RR, 0, RR, -RR, RR, g); }
     else if (name == "rear_r")  intersection() { region_rear(g);  box(-RR, RR, -RR, 0, -RR, RR, g); }
-    else if (name == "left_r")  intersection() { region_side(1, g);  box(-RR, seam_mid_x, -RR, RR, -RR, RR, g); }
-    else if (name == "left_f")  intersection() { region_side(1, g);  box(seam_mid_x, RR, -RR, RR, -RR, RR, g); }
-    else if (name == "right_r") intersection() { region_side(-1, g); box(-RR, seam_mid_x, -RR, RR, -RR, RR, g); }
-    else if (name == "right_f") intersection() { region_side(-1, g); box(seam_mid_x, RR, -RR, RR, -RR, RR, g); }
 }
 
 // ---------------------------------------------------------------- seams
 // [normal pointing from A into B, panel A, panel B, magnet points]
-// Magnets only where a panel must be stopped from lifting: the bottom edges hook
-// into the floor lip, and the ribs handle alignment. 9 pairs = 18 magnets.
-_fs = function(s) ray_to_margin([seam_front_x, 0, 50], _unit([0, s, 0.35]), mag_inset);
-_rs = function(s) ray_to_margin([seam_rear_x, 0, 60], [0, s, 0], mag_inset);
-_ms = function(s) ray_to_margin([seam_mid_x, 0, 55], [0, s, 0], mag_inset);   // between the hub plugs and the TX2 board
-seams = [
-    [[-1, 0, 0], "front_l", "left_f",  [_fs(1)]],     // front vs side, one pair per side
-    [[-1, 0, 0], "front_r", "right_f", [_fs(-1)]],
-    [[0, -1, 0], "left_r",  "right_r", [for (x = [-36, -6]) [x, 0, sh_top_z - mag_inset]]],   // spine
-    [[1, 0, 0],  "rear_l",  "left_r",  [_rs(1)]],     // rear vs side
-    [[1, 0, 0],  "rear_r",  "right_r", [_rs(-1)]],
-    [[-1, 0, 0], "left_f",  "left_r",  [_ms(1)]],     // side mid seam
-    [[-1, 0, 0], "right_f", "right_r", [_ms(-1)]],
-    [[0, -1, 0], "front_l", "front_r", [[60, 0, sh_top_z - mag_inset]]],   // canopy centreline (under the plateau)
-];
+// Frame rev: the caps are screwed to the formers, so no seam magnets.
+seams = [];
 
 // +1 if `name` is panel A at seam s, -1 if it's panel B, 0 if not involved
 function seam_role(s, p, name) = s[1] == name ? 1 : s[2] == name ? -1 : 0;

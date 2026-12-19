@@ -3,7 +3,7 @@
 This is an OpenSCAD model of everything that sits on the UGV02 deck. It has two layers:
 
 - **Bolted structure:** the floor, the TX2 towers, the rear tower (I/O bulkhead, lidar mast and E-stop), the battery hoops (which also carry the SSD), the speaker pods, the fan bracket, the sunken lidar well and the Kinect bracket.
-- **Eight faceted shell panels:** front, side and rear, each split in two to fit the bed. They hook into the floor at the bottom and hold with 18 Ø10 × 2 mm magnets.
+- **A printed frame with flat panels:** between X −100 and 68 the body has a constant cross-section, so it's built from flat 2.4 mm panels on a frame (two formers, two longerons, a top plate). The nose and tail are multi-facet caps, two halves each. 12 Ø10 × 2 mm magnets hold the removable panels.
 
 All printed parts are PETG. Each fits a 195 × 175 × 175 bed **with a 1 cm margin on every side** (175 × 155 × 165), and `render.sh` enforces that.
 
@@ -23,7 +23,8 @@ Other views are in `renders/`: `assembled_rear`, `assembled_side`, `assembled_to
 | `ugv02_shell.scad` | Top level. `part="assembly"` (default) or a part name; `explode=0..1`; `show_shell`, `show_vitamins`, `show_cables`, `show_scan`; `check` / `check_parts` collision modes |
 | `params.scad` | All shared dimensions: bed, PETG fits, magnets, fasteners, DXF deck features, shell facet outline, seams |
 | `lib/facets.scad` | The shell body as an intersection of facet half-spaces. Insetting every plane gives an exact uniform skin. `shell_section()` gives exact 2D footprints |
-| `lib/panels.scad` | Panel regions, seam ribs and seam magnet placement (rays to a fixed skin depth) |
+| `lib/panels.scad` | Cap regions (nose and tail halves) and seam ribs |
+| `parts/frame.scad` | The frame (formers, longerons, top plate) and the flat panels, built from the exact 2D cross-section with mitred edges |
 | `lib/fasteners.scad`, `lib/magnets.scad` | Hole, nut-trap and magnet-pocket cutters |
 | `parts/structure.scad` | Bolted parts and the internal layout (battery, hub, SSD, buck, speakers, fan, E-stop, rear I/O) |
 | `parts/panels.scad` | The panels, with the camera window, ReSpeaker pocket, fan grille, speaker grilles, vents, E-stop opening and bulkhead window |
@@ -46,7 +47,7 @@ openscad -D show_shell=false ugv02_shell.scad               # interior only, wit
 openscad -D explode=1 -D show_scan=false ugv02_shell.scad   # exploded
 openscad -D with_kinect=true ugv02_shell.scad               # with the Kinect lite + its bracket
 openscad -D hex_lighten=true ugv02_shell.scad               # hex-lightened look (slow: ~3–4 min per panel)
-openscad -D 'part="panel_left_r"' ugv02_shell.scad          # one part, as it sits on the bed
+openscad -D 'part="panel_lower_l"' ugv02_shell.scad          # one part, as it sits on the bed
 openscad -D 'style="skirt"' options.scad                    # a shell shape option (current | skirt | wedge | apc | flare | flare_* | bevel_box | hex_pod | ridge | tiered | diamond)
 ```
 
@@ -54,13 +55,13 @@ openscad -D 'style="skirt"' options.scad                    # a shell shape opti
 
 ```bash
 ./render.sh                  # every STL into stl/, bed check (175 × 155 × 165), PNG views into renders/
-./render.sh panel_left_r     # one part + its bed check
+./render.sh panel_lower_l     # one part + its bed check
 ./render.sh views            # PNG views only
 STYLES="flare skirt" ./render.sh options   # shape-option renders into renders/options/ (git-ignored)
 
 # one part with overrides, without editing params.scad
-openscad -D 'part="panel_left_r"' -o stl/panel_left_r.stl ugv02_shell.scad
-openscad -D hex_lighten=true -D hex_af=20 -D hex_web=4 -D 'part="panel_left_r"' -o stl/panel_left_r.stl ugv02_shell.scad
+openscad -D 'part="panel_lower_l"' -o stl/panel_lower_l.stl ugv02_shell.scad
+openscad -D hex_lighten=true -D hex_af=20 -D hex_web=4 -D 'part="panel_lower_l"' -o stl/panel_lower_l.stl ugv02_shell.scad
 openscad -D with_kinect=true -D 'part="panel_front_l_kinect"' -o stl/panel_front_l_kinect.stl ugv02_shell.scad
 python3 -I ../tools/stl_bbox.py 175 155 165 stl/*.stl    # bed check on any STLs
 ```
@@ -107,7 +108,7 @@ python3 -I ../tools/stl_islands.py /tmp/c1.stl                                  
 ```bash
 ./slice.py --list                                   # available printer / filament / print profiles
 ./slice.py --printer 0.4mm-nozzle-UBL --filament PLA-1.75-0.95 --print iTopie-3mm-default-fast
-./slice.py ... --parts panel_left_r rear_tower      # only some parts
+./slice.py ... --parts panel_lower_l rear_tower      # only some parts
 ./slice.py ... --supports                           # automatic supports (the panels need them)
 ./slice.py ... --kinect                             # include the Kinect variants and bracket
 ```
@@ -130,8 +131,8 @@ $SS --export-gcode \
   --load $CFG/printer/0.4mm-nozzle-UBL.ini \
   --load $CFG/filament/PLA-1.75-0.95.ini \
   --load /tmp/iTopie-3mm-default-fast.ini \
-  --center 97.5,87.5 -o /tmp/panel_left_r.gcode stl/panel_left_r.stl
-grep -E '^; estimated printing time|^; filament used \[mm\]' /tmp/panel_left_r.gcode
+  --center 97.5,87.5 -o /tmp/panel_lower_l.gcode stl/panel_lower_l.stl
+grep -E '^; estimated printing time|^; filament used \[mm\]' /tmp/panel_lower_l.gcode
 
 # several parts on one plate: list them and add --merge; include supports in the estimate:
 $SS --export-gcode --load $CFG/printer/0.4mm-nozzle-UBL.ini --load $CFG/filament/PLA-1.75-0.95.ini \
@@ -149,10 +150,19 @@ The PLA profile has no density, so SuperSlicer reports 0 g. Weight ≈ length (m
 | `iTopie-3mm-default-fast` | 28 h 47 m, ≈ 710 g | 30 h 15 m, ≈ 672 g |
 | `iTopie-3mm-default-fast-prototype` | 25 h 17 m, ≈ 542 g | 28 h 02 m, ≈ 541 g |
 
-**With automatic supports** (`slice.py --supports`, solid, no Kinect), which is closer to the real job: `default` **66 h 0 m** (≈ 1123 g), `-fast` **53 h 48 m** (≈ 1123 g), `-fast-prototype` **49 h 41 m** (≈ 937 g). The supports roughly double the panels: `panel_front_l`, `panel_left_r` and `panel_right_r` are about 7 h each on `-fast`.
+**Frame design, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **38 h 02 m** (≈ 720 g), `-fast` **30 h 01 m** (≈ 720 g), `-fast-prototype` **26 h 40 m** (≈ 583 g).
 
-The longest parts (solid, `-fast`) are `panel_left_r` / `panel_right_r` at about 2 h 48 m, `rear_tower` 2 h 30 m, and `panel_front_l` / `panel_front_r` about 2 h 20 m. Each floor piece is about 1 h 25 m–1 h 40 m.
+The shell itself (frame, flat panels and caps) is about 13 h 45 m on `-fast`, against about 14 h 50 m for the previous 8 big panels. The removable side panels take 3 h 47 m in all, vs 7 h 45 m before. Per part on `-fast`:
 
+| Part | Time | Part | Time |
+|---|---|---|---|
+| `panel_front_l` / `_r` (nose caps) | 1 h 44 m / 1 h 38 m | `top_plate` | 1 h 08 m |
+| `panel_lower_l` / `_r` | 1 h 13 m / 1 h 12 m | `longeron_l` / `_r` | 58 m each |
+| `panel_rear_l` / `_r` (tail caps) | 1 h 01 m / 54 m | `panel_upper_l` / `_r` | 41 m each |
+| `former_front_l` / `_r` | 27 m / 28 m | `former_rear_l` / `_r` | 18 m each |
+| `tpu_strips` (TPU) | 7 m | | |
+
+The nose caps still need supports touching the build plate only, for the undercut; the rear caps need a brim.
 
 ## Layout
 
@@ -192,20 +202,18 @@ The antennas sit low so the whips, swivelled up and 15° outboard, stay below th
 ### What is bolted and what is magnetic
 
 - **Bolted** (M3 with captive hex nuts, no heat-set inserts): everything that carries load or sets a sensor's pose. That covers the floor, the TX2 towers, the rear tower with the lidar mast and E-stop, the lidar well, the Kinect bracket, the hoops, the pods and the fan bracket. A spinning lidar on magnets would creep and quietly ruin SLAM.
-- **Shell panels (8):**
-  - **Bottom edges hook, they don't stick.** Each side and front panel has tongues on its bottom edge that go through windows in the floor lip (6 mm tall). Tilt the panel in tongues-first, then swing it upright; it can't lift off at the bottom. The rear panels rest on the I/O bulkhead.
-  - **Ribs align.** Every seam has overlapping ribs, which take the sideways load and keep the panels flush.
-  - **Magnets only stop lifting:** **18 magnets** (9 pairs) of Ø10 × 2, glued with CA into Ø10.25 × 2.2 pockets. The pairs sit at the front↔side seams (1 per side), the top spine (2), the rear↔side seams (1 per side), the side mid-seams (1 per side) and the nose centreline (1).
-  - The ReSpeaker mount is a separate part. Its underside follows the nose facets, and 3 M3 screws from inside the front panel hold it. Remove them to lift the front halves off.
+- **The frame** (`parts/frame.scad`), bolted:
+  - **Front and rear formers:** flat 4 mm rings, 8 mm deep inside the skin, in two halves each. Each half has one foot screwed into the floor, and an L seat under the panel ends with a groove for a TPU anti-rattle strip. The rear halves end at the lidar well.
+  - **Longerons:** the strip from the widest line (z 88) up to the shoulder break (z 116) on each side is a fixed panel. Flanges along its edges seat the panels above and below it, and it's screwed to both formers (one M3 along X at each end, from the cap side).
+  - **Top plate:** the top from the lidar well to the nose. Four countersunk M3 go down into the front former and the well's front wall. Its side flanges seat the upper panels.
+- **Removable flat panels**, by hand, no tools:
+  - **Lower** (`panel_lower_l/_r`, base to widest line): tongues into the floor-lip windows, plus 2 magnets into the longeron's lower flange. **The left one is the charge door.**
+  - **Upper** (`panel_upper_l/_r`, shoulder break to top, with the vents): 2 magnets into the longeron's upper flange and 2 into the top plate's side flange.
+  - **Magnets: 12** (Ø10 × 2). They're glued into pockets in the frame flanges, and each panel gets a **Ø10 × 1 steel disc** glued on its inner face, inside a printed locating ring. There's no polarity to get wrong.
+- **Nose and tail caps** (`panel_front_l/_r`, `panel_rear_l/_r`): two countersunk M3 each, from outside into tabs of the formers. The nose halves also hook into the front frame's lip, and the tail halves rest on the bulkhead.
+- **ReSpeaker mount:** a separate part on the nose cap, with 3 M3 from inside.
 
-**Magnet polarity:** each pocket with a small dimple beside it gets its magnet **N side out**, and each plain pocket gets **S side out**. Dimpled and plain pockets always face each other, so every pair attracts.
-
-**Panel split** (for the bed margin):
-- the front splits left/right on the centreline;
-- each side splits at X 30 into a rear half (with the top) and a front half (below the canopy);
-- the rear splits left/right on the centreline (its two halves are separated by the E-stop opening and the bulkhead window anyway).
-
-**Fitting order:** left and right rear halves first (they meet at the spine), then the side front halves, then the rear halves, then the two front halves.
+**Removing panels:** lower and upper panels come off by hand. The top plate and caps need a screwdriver (TX2 work, nose and tail access).
 
 ## Printed parts (PETG)
 
@@ -227,12 +235,16 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | `fan_bracket` | 1 | fan plate flat on the bed, arm up | none |
 | `lidar_well` | 1 | as installed (floor on the bed) | none |
 | `kinect_bracket` | 1 | upside down, shelf on the bed; only with the Kinect | none |
+| `former_front_l/_r`, `former_rear_l/_r` | 1 each | standing on the seat ring (the seat tapers 45° into the band) | none |
+| `longeron_l`, `longeron_r` | 1 each | outer face down | none (flanges and bosses point up) |
+| `top_plate` | 1 | outer face down | none |
+| `panel_lower_l`, `panel_lower_r` | 1 each | outer face down | none (the floor-hook tongues point up) |
+| `panel_upper_l`, `panel_upper_r` | 1 each | outer face down | none |
+| `tpu_strips` | 1 plate | flat; **print in TPU** | none. 13 strips: press them into the formers' seat grooves |
 | `panel_front_l`, `panel_front_r` (or `…_kinect`) | 1 each | upside down, top on the bed | tree supports touching the build plate only, for the nose undercut |
-| `panel_left_r`, `panel_right_r` | 1 each | lying on their big outer side face | **none**: only inside ribs and bosses overhang, as short bridges (`-fast`: about 3 h, vs about 6 h 50 m before with supports) |
-| `panel_left_f`, `panel_right_f` | 1 each | lying on their outer side face | none |
-| `panel_rear_l`, `panel_rear_r` | 1 each | upright, as installed: only ~1.3 cm² touches the bed, so **use a 5–8 mm brim** | small, under the seam ribs |
+| `panel_rear_l`, `panel_rear_r` | 1 each | upright, as installed: little bed contact, so **use a 5–8 mm brim** | small |
 
-`slice.py` and SuperSlicer's command line never rotate a part; they only drop it onto the bed. So the orientations above come from `print_part()` in `ugv02_shell.scad`. Each was picked by testing every large flat face as the bed face for most bed contact and least overhang.
+**Material:** print the top plate, upper panels and nose caps in **PETG**, since they sit near the TX2 heatsink (PLA softens at about 55–60 °C). PLA is fine for the lower panels.
 
 **Print a test coupon first:** one magnet pocket, one M3 nut trap and a rail-clamp hole. Check the 0.25 mm PETG fit before committing 20 h of panels.
 
@@ -240,7 +252,11 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 
 | Item | Qty | Notes |
 |---|---|---|
-| Ø10 × 2 mm N35+ disc magnets | 18 (+ spares) | 9 seam pairs; the bottom edges hook into the floor lip instead |
+| Ø10 × 2 mm N35+ disc magnets | 12 (+ spares) | glued into the frame flanges (longerons, top plate) |
+| Ø10 × 1 mm steel discs (magnet counter-plates) | 12 | glued on the flat panels' inner faces, in the printed rings |
+| M3 × 10 countersunk | 12 | top plate (4), nose caps (4), tail caps (4), into the formers and the well |
+| M3 × 25 | 4 | longerons → formers (along X, from the cap side) |
+| M3 × 12 | 4 | former feet → floor (nuts under the floor) |
 | M3 × 8 + 20-series drop-in T-nuts | 6 | floor → rails (the rails have a 6.2 mm top slot) |
 | M3 × 12 | 4 | TX2 → towers (the PCB holes are Ø3.95). The fan-bracket corner uses M3 × 16 |
 | M3 × 10 | ~24 | floor splice (6), floor X-splices (8), rear tower → floor (4), front frame → floor (2), hoops → floor (4) |
@@ -256,7 +272,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | 22 mm E-stop, **one** NC contact block | 1 | ≤ 30 mm deep behind the panel. A stacked second block hits the TX2 heatsink |
 | 16 mm momentary button | 1 | TX2 power, in parallel with S4 |
 | 0.96" I²C OLED (SSD1306) | 1 | TX2 status |
-| 40 × 40 × 10 mm 5 V fan | 1 | front intake behind the canopy grille, blows back over the carrier |
+| 40 × 40 × 10 mm 5 V fan | 1 | front intake behind the nose-cap grille, blows back over the carrier |
 | Kinect v1 (Xbox 360), stripped | 1 | tilt motor and base removed; strapped to the bracket shelf with velcro through its slots |
 | 3.3 V and 1.8 V regulator boards (LDO or mini buck, ≥ 0.5 A each) | 1 + 1 | Kinect lite power: the stripped board needs 5 V (from the buck), 3.3 V and 1.8 V. They sit on the Kinect bracket shelf |
 | Low-voltage cutoff board, adjustable, ≥ 5 A | 1 | **needed: the pack has no BMS**; set to 11.6–12.0 V, after the fuse |
@@ -270,13 +286,13 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | RP-SMA bulkhead ↔ RP-SMA pigtail, ~30 cm | 2 | TX2 Wi-Fi from the carrier's antenna bracket (left edge) to the rear bulkhead (one crosses to the right hole) |
 | SMA bulkhead pigtail, 15 cm | 1 | rover antenna, if its lead won't reach |
 | 4-wire Dupont extension, 10–15 cm | 1–2 | rover OLED; TX2 OLED from J21 |
-| Short USB extension (male/female) | 1 | ReSpeaker on the removable canopy |
+| Short USB extension (male/female) | 1 | ReSpeaker on the removable nose cap |
 | SATA data + power cable, 20 cm | 1 | (from the BOM) |
 | Zip ties (2.5 mm) | ~20 | floor and mast-leg tie slots |
 
 ## Assembly order
 
-1. Glue in all the magnets, checking polarity (see above). Press the M3 nuts into their traps.
+1. Glue the 12 magnets into the frame flanges, and the steel discs into the panels' rings. Press the M3 nuts into their traps.
 2. Join each floor half's two pieces with an **xsplice strap** underneath, bolt the halves to the rails with T-nuts, then join left and right with the **splice strap** underneath.
    - The deck spacers are optional, for bolting through to the deck plate; that needs the top plate off.
    - Slide the **front frame**'s tongue into the floor rabbet and bolt it.
@@ -287,7 +303,9 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 5. Bolt the hub to the right floor with the amp on its lid. Put the **battery hoops** over the LiFePO4, then screw the SSD to the hoop bridges. Fit the buck, the **Kinect bracket** and the **speaker pods**.
 6. Fit the **TX2 carrier** on the towers (4 × M3 × 12; the front-left corner also clamps the **fan bracket**). Connect the right-angle DC plug and the down-angle USB.
 7. Bolt the **lidar well** onto the rear-tower beam (2 × M3 × 12), then mount the lidar from below (4 × M2.5) and run its ribbon to the cable hole. Strap the Kinect onto its shelf.
-8. Fit the panels in this order: left and right (they meet at the spine), then rear, then front (it carries the ReSpeaker, so plug its USB/audio joint first).
+8. **Frame:** screw the four former halves to the floor, then the longerons to the formers, then the top plate (4 countersunk M3). Press the TPU strips into the formers' seat grooves.
+9. **Caps:** fit the tail halves (rest on the bulkhead, 2 M3 each) and the nose halves (front-frame hooks, 2 M3 each). The ReSpeaker mount goes on the left nose half; plug its USB and audio first.
+10. **Panels:** upper panels onto their magnets, then lower panels (tongues into the floor lip, then swing onto the magnets).
 
 ## Cable plan
 
@@ -347,7 +365,7 @@ The pack is a ProRange 12.8 V 6000 mAh **4S LiFePO4 with no BMS** (the "protecte
 **Mounting:** fit the pack with its lead edge toward the **rear**. The leads run under the TX2 board's rear edge to a parking spot on the floor in the **left-rear corner** (x ≈ −98, y ≈ 55–72), between the corner chamfer and the TX2's rear-left tower. There the barrel junction (battery socket ↔ robot power harness) and the balance plug stand upright, held by a zip tie through the floor slot.
 
 **Charging (iMax B6 mini):**
-1. Lift off `panel_left_r`: tilt it off its floor hooks against its four magnets, no tools.
+1. Lift off `panel_lower_l`, the charge door: pull its top edge off its two magnets and tilt it off the floor hooks, no tools.
 2. Unplug the barrel junction, which also powers the robot off, and connect the battery's barrel lead and balance lead to the B6 mini. A barrel-to-banana/XT60 adapter for the charger leads helps.
 3. Charge in **LiFe mode, 4S, balance charge** (3.6 V per cell, 14.4 V) at **2–3 A** (6 A is the pack's 1C maximum). The battery never moves.
 
@@ -375,4 +393,4 @@ The usual INA219 0.1 Ω shunt tops out around 3.2 A, so a **0.05 Ω shunt** (6.4
 - The TX2 dev-kit carrier is 170 × 170 mm and its I/O plugs come out of its left edge, so the body is wide: about 258 × 202 mm in plan, plus the Kinect bar (±115) and the lidar tail. Rev 2 lowered it: plateau 140 (was 160), scan plane 164.6 (was 217), lidar top about 177 (was 229) above the deck.
 - With `hex_lighten=true`, each panel takes about 3–4 minutes to render in OpenSCAD 2021 (CGAL); `assembled_iso_hex.png` shows that look. A newer OpenSCAD with the manifold backend is much faster.
 - The camera window is a 56 × 36° FOV pyramid from a lens about 43 mm behind the nose skin. Shrink `cam_hfov` / `cam_vfov` if you want a smaller hole.
-- The front canopy carries the ReSpeaker, so its USB and audio need a service loop or an inline joint.
+- The left nose cap carries the ReSpeaker mount, so its USB and audio need a service loop or an inline joint.

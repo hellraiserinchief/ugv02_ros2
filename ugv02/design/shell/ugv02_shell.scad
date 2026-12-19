@@ -21,8 +21,11 @@ PARTS = ["front_frame", "rear_tower", "battery_hoop",
          "respeaker_cover", "respeaker_mount", "fan_bracket", "lidar_well", "kinect_bracket",
          "splice_strap", "deck_spacer",
          "floor_left_r", "floor_left_f", "floor_right_r", "floor_right_f", "xsplice_strap",
+         "former_front_l", "former_front_r", "former_rear_l", "former_rear_r",
+         "longeron_l", "longeron_r", "top_plate",
+         "panel_lower_l", "panel_lower_r", "panel_upper_l", "panel_upper_r", "tpu_strips",
          "panel_front_l", "panel_front_r", "panel_front_l_kinect", "panel_front_r_kinect",
-         "panel_left_r", "panel_left_f", "panel_right_r", "panel_right_f", "panel_rear_l", "panel_rear_r"];
+         "panel_rear_l", "panel_rear_r"];
 // panel_front_*_kinect and kinect_bracket are only for when the Kinect lite exists (with_kinect)
 // quantity of each printed part
 QTY = [["battery_hoop", 2], ["deck_spacer", 11], ["xsplice_strap", 2], ["speaker_cup", 2]];
@@ -56,14 +59,28 @@ module structure_parts() {
     color(C_ACCENT) translate(ex([200, 0, 240])) render(convexity = 6) respeaker_mount();
 }
 
-// exploded offsets per panel
+// exploded offsets per cap
 function panel_ex(n) =
     n == "front_l" ? [190, 40, 170] : n == "front_r" ? [190, -40, 170]
-  : n == "left_r" ? [-30, 170, 150] : n == "left_f" ? [60, 170, 150]
-  : n == "right_r" ? [-30, -170, 150] : n == "right_f" ? [60, -170, 150]
   : n == "rear_l" ? [-190, 40, 150] : [-190, -40, 150];
 module panels() {
-    color(C_SHELL) for (n = PANELS) translate(ex(panel_ex(n))) render(convexity = 6) panel(n);
+    color(C_SHELL) {
+        for (n = PANELS) translate(ex(panel_ex(n))) render(convexity = 6) panel(n);
+        for (s = [-1, 1]) {
+            translate(ex([0, s * 190, 0])) render(convexity = 6) flat_panel("lower", s);
+            translate(ex([0, s * 170, 130])) render(convexity = 6) flat_panel("upper", s);
+        }
+        translate(ex([0, 0, 230])) render(convexity = 6) top_plate();
+    }
+}
+module frame_parts() {
+    color(C_FRAME) {
+        for (s = [-1, 1]) {
+            translate(ex([70, s * 30, 60])) render(convexity = 6) former_half("front", s);
+            translate(ex([-70, s * 30, 60])) render(convexity = 6) former_half("rear", s);
+            translate(ex([0, s * 120, 90])) render(convexity = 6) longeron(s);
+        }
+    }
 }
 
 module vitamins() {
@@ -96,6 +113,13 @@ module vitamins() {
 }
 
 // ---------------------------------------------------------------- print orientation
+// lay a part on the outer face of profile facet k (side s): that face goes onto the bed
+module on_face(k, s) {
+    n = fnrm(k);
+    phi = atan2(n[1], s * n[0]);              // the facet normal's angle in the YZ plane
+    c = n * _seg(k)[0];                       // outer face: n·(u, v) = c
+    translate([0, 0, c]) rotate([-90 - phi, 0, 0]) children();
+}
 module print_part(p) {
     if (p == "floor_left_r")  translate([0, 0, -floor_z0]) floor_piece(1, "r");
     if (p == "floor_left_f")  translate([0, 0, -floor_z0]) floor_piece(1, "f");
@@ -129,6 +153,19 @@ module print_part(p) {
         if (p == str("panel_front_r", k ? "_kinect" : "")) translate([0, 0, sh_top_z]) rotate([180, 0, 0]) panel("front_r", k);
     }
 
+    // ---- frame + flat panels (parts/frame.scad)
+    if (p == "former_front_l") translate([0, 0, -(prism_x[1] - seat_w)]) rotate([0, -90, 0]) former_half("front", 1);   // seat ring on the bed
+    if (p == "former_front_r") translate([0, 0, -(prism_x[1] - seat_w)]) rotate([0, -90, 0]) former_half("front", -1);
+    if (p == "former_rear_l") translate([0, 0, -(-prism_x[0] - seat_w)]) rotate([0, 90, 0]) former_half("rear", 1);
+    if (p == "former_rear_r") translate([0, 0, -(-prism_x[0] - seat_w)]) rotate([0, 90, 0]) former_half("rear", -1);
+    if (p == "longeron_l") on_face(1, 1) longeron(1);         // outer face down
+    if (p == "longeron_r") on_face(1, -1) longeron(-1);
+    if (p == "panel_lower_l") on_face(0, 1) flat_panel("lower", 1);
+    if (p == "panel_lower_r") on_face(0, -1) flat_panel("lower", -1);
+    if (p == "panel_upper_l") on_face(2, 1) flat_panel("upper", 1);
+    if (p == "panel_upper_r") on_face(2, -1) flat_panel("upper", -1);
+    if (p == "top_plate") translate([0, 0, sh_top_z]) rotate([180, 0, 0]) top_plate();   // outer face down
+    if (p == "tpu_strips") tpu_strips();                                              // print in TPU
     for (n = ["rear_l", "rear_r"])   // upright: the rake is only 16° off vertical
         if (p == str("panel_", n)) translate([0, 0, -sh_base_z]) panel(n);
 }
@@ -136,12 +173,19 @@ module print_part(p) {
 // ---------------------------------------------------------------- main
 if (part == "assembly") {
     if (check) {
-        intersection() { vitamins(); union() { structure_parts(); panels(); } }
-    } else if (check_parts) {
+        intersection() { vitamins(); union() { structure_parts(); frame_parts(); panels(); } }
+    } else if (check_parts) {   // printed parts fighting each other (frame ↔ structure ↔ panels)
         intersection() { structure_parts(); panels(); }
+        intersection() { structure_parts(); frame_parts(); }
+        intersection() { frame_parts(); panels(); }
+        intersection() {   // frame parts against each other
+            union() { for (s = [-1, 1]) { former_half("front", s); former_half("rear", s); } }
+            union() { for (s = [-1, 1]) longeron(s); }
+        }
     } else {
         if (show_vitamins) vitamins();
         structure_parts();
+        frame_parts();
         if (show_shell) panels();
     }
 } else print_part(part);

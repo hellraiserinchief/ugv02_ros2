@@ -13,3 +13,4 @@ include <vitamins/electronics.scad>
 include <parts/structure.scad>
 include <vitamins/cables.scad>
 include <parts/panels.scad>
+include <parts/frame.scad>

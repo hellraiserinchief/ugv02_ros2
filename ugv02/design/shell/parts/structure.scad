@@ -3,7 +3,7 @@
 
 // ================================================================ layout (deck frame)
 batt_c   = [-7.5, 22.5];                // LiFePO4 centre; spans X −85..70, Y −15..60 (left of centre)
-hub_c    = [34, -51];                   // USB hub flat on the right floor (A ports face −Y, input faces the battery)
+hub_c    = [29.5, -51];                  // USB hub flat on the right floor (A ports face −Y, input faces the battery)
 ssd_c    = batt_c;                      // SSD flat on the hoop bridges, on top of the battery
 hoop_xs  = [for (i = [0, 2]) ssd_c[0] + ssd_holes[i][0]];   // hoops under the SSD's bottom screw lines
 hoop_w   = 16;  hoop_t = 3;
@@ -247,7 +247,8 @@ function floor_screw_points() = concat(
     [for (h = hub_slots) [hub_c[0] + h[0], hub_c[1] + h[1]]],
     [for (s = [-1, 1], dx = [-14, 14]) [spk_x(s) + dx, s * 70]],
     [for (s = [-1, 1], x = rt_screw_x) [x, s * 46]],
-    [for (s = [-1, 1]) [80, s * 30]]
+    [for (s = [-1, 1]) [80, s * 30]],
+    [for (f = former_feet_all()) if (f[0] > floor_x[0] && f[0] < floor_x[1]) [f[0], f[1]]]   // frame formers
 );
 
 // ================================================================ small parts
@@ -485,6 +486,7 @@ well_y = 43;                             // 5 mm side gaps so the tail ribbon ca
 well_cable_hole = [[-112, -104], [30, 40]];   // inside the body, behind the TX2 rear edge
 well_wall = 2.4;
 module lidar_well() {
+    well_top_bosses();   // take the top plate's rear screws (parts/frame.scad)
     difference() {
         union() {
             // floor

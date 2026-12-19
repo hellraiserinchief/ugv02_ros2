@@ -14,7 +14,7 @@ bed_margin = 10;           // keep every part 1 cm inside the bed on all sides
 bed_use = [bed[0] - 2 * bed_margin, bed[1] - 2 * bed_margin, bed[2] - bed_margin];   // 175 × 155 × 165
 fit = 0.25;            // PETG sliding clearance
 wall = 2.4;            // 3 perimeters at 0.4
-skin = 3.0;            // shell panel thickness (in-plane)
+skin = 2.4;            // shell thickness: flat panels and caps (2.4 mm = 3 perimeters + infill-free)            // shell panel thickness (in-plane)
 
 // ---------------------------------------------------------------- magnets
 mag_d = 10;  mag_h = 2;
@@ -79,10 +79,8 @@ with_kinect = false;       // true: front panel gets the Kinect chin slot (print
 // Profile half-widths must shrink faster as z rises (convex).
 sh_base_z   = floor_top;
 sh_base_w   = 96;          // half-width at the bottom edge (lower facet tucks in)
-sh_chine_z  = 76;          // widest line, just above the TX2 PCB (z 72) for its left-edge plugs
+sh_chine_z  = 88;          // widest line (frame rev: the old 12 mm wall strip is merged into the lower face)
 sh_chine_w  = 101;
-sh_wall_top_z = 88;        // top of the near-vertical wall, start of the shoulder
-sh_wall_top_w = 100.4;
 sh_mid_z    = 116;         // second shoulder break
 sh_mid_w    = 84;
 sh_top_z    = 140;         // plateau height
@@ -91,7 +89,7 @@ sh_nose_x   = 152;         // chevron apex X (cut back by the flat face)
 sh_nose_sweep = 34;        // chevron sweep (deg from the Y axis)
 sh_nose_z   = 76;          // nose chin line (just above the TX2 PCB so the facets clear its front corners and the DC plug)
 sh_nose_glacis = 34;       // upper nose facets (deg from vertical)
-sh_nose_undercut = 8;      // lower nose facets (deg from vertical); steep so the front TX2 towers clear
+sh_nose_undercut = 6;      // lower nose facets (deg from vertical); steep so the TX2's front corners and towers clear
 sh_nose_flat = 32;         // depth of the flat nose face cut off the apex (larger = bigger face)
 sh_nose_flat_rake = 12;    // flat face lean-back (deg from vertical)
 sh_tail_x   = -118;        // rear wall X
@@ -100,21 +98,17 @@ sh_tail_rake = 16;         // tail facet above it (deg from vertical)
 sh_tail_chamfer = [56, 30];// rear plan-view chamfer: starts at |Y| = 56 on the rear wall, runs 30 forward
 
 function shell_body() = [
-    ["prof", [[sh_base_z, sh_base_w], [sh_chine_z, sh_chine_w], [sh_wall_top_z, sh_wall_top_w],
-              [sh_mid_z, sh_mid_w], [sh_top_z, sh_top_w]]],
+    ["prof", [[sh_base_z, sh_base_w], [sh_chine_z, sh_chine_w], [sh_mid_z, sh_mid_w], [sh_top_z, sh_top_w]]],
     ["nose_x", sh_nose_x], ["sweep", sh_nose_sweep], ["nose_z", sh_nose_z],
     ["glacis", sh_nose_glacis], ["undercut", sh_nose_undercut],
     ["nose_flat", sh_nose_flat], ["flat_rake", sh_nose_flat_rake],
     ["tail_x", sh_tail_x], ["tail_z", sh_tail_wall_top_z], ["tail_rake", sh_tail_rake],
     ["tail_cham", sh_tail_chamfer]];
 
-// Panel split. Every part must fit the bed:
-//   front: X 18..132, Y ±95, Z 14..140    left/right: X -103..86, Y 0..95
-seam_front_x = 87;         // front panel below the canopy seam
-seam_front_top_x = 8;      // front "canopy" reaches back to here...
-seam_front_top_z = 100;    // ...above this height
-seam_rear_x = -103;
-seam_mid_x = 30;           // side panels split here (clear of both speaker grilles)
+// Shell split (frame rev): nose caps forward of X 68, tail caps behind X −100, and
+// between them the flat panels and frame of parts/frame.scad.
+seam_front_x = 68;
+seam_rear_x = -100;
 rib_t = 3;  rib_depth = 6; // seam ribs inside the skin
 seam_boss_d = 16;  seam_boss_t = 4;
 

@@ -204,19 +204,24 @@ module panel_hex_cuts(name) {
     }
 }
 
-module panel(name, kinect = with_kinect) {
+module panel(name, kinect = with_kinect) {   // the nose and tail caps
     base = panel_base(name);
+    which = base == "front" ? "front" : "rear";
     hook_tongues(hooks_for(name));
     difference() {
         union() {
             intersection() { shell_skin(); region(name); }
-            // ribs above the lip
-            intersection() {
-                seam_features(name);
-                translate([-RR, -RR, floor_top + lip_h + 0.5]) cube(2 * RR);
+            // ribs above the lip, clear of the former tabs the cap screws into
+            difference() {
+                intersection() {
+                    seam_features(name);
+                    translate([-RR, -RR, floor_top + lip_h + 0.5]) cube(2 * RR);
+                }
+                cap_tabs_clearance(which);
+                if (which == "front")   // the fan bracket's plate sits right behind the seam
+                    translate([fan_c[0] + 3, fan_c[1] - 24, tx2_top_z]) cube([8, 48, fan_c[2] + 24 - tx2_top_z]);
             }
         }
-        seam_pockets(name);
         // keep everything clear of the floor lip
         intersection() {
             difference() {
@@ -225,10 +230,8 @@ module panel(name, kinect = with_kinect) {
             }
             translate([-RR, -RR, floor_top - 1]) cube([2 * RR, 2 * RR, lip_h + 1]);
         }
+        for (b = cap_screw_pts(which)) if (sign(b[0][1]) == (name[len(name) - 1] == "l" ? 1 : -1)) cap_screw_countersink(b);
         if (base == "front") { camera_window(); camera_tunnel(); fan_grille(); respeaker_panel_cuts(); if (kinect) kinect_slot(); }
-        if (base == "left" || base == "front") { camera_window(); camera_tunnel(); }
-        if (base == "left")  { speaker_grille(1);  if (!hex_lighten) shoulder_vents(1);  mast_opening(); estop_opening(); }
-        if (base == "right") { speaker_grille(-1); if (!hex_lighten) shoulder_vents(-1); mast_opening(); estop_opening(); }
         if (base == "rear")  { bulkhead_window(); estop_opening(); if (!hex_lighten) rake_exhaust(); mast_opening(); }
         if (hex_lighten) panel_hex_cuts(name);
     }
