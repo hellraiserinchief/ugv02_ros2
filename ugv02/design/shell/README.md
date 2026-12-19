@@ -3,7 +3,7 @@
 This is an OpenSCAD model of everything that sits on the UGV02 deck. It has two layers:
 
 - **Bolted structure:** the floor, the TX2 towers, the rear tower (I/O bulkhead, lidar mast and E-stop), the battery hoops (which also carry the SSD), the speaker pods, the fan bracket, the sunken lidar well and the Kinect bracket.
-- **A printed frame with flat panels:** between X −100 and 68 the body has a constant cross-section, so it's built from flat 2.4 mm panels on a frame (two formers, two longerons, a top plate). The nose and tail are multi-facet caps, two halves each. 12 Ø10 × 2 mm magnets hold the removable panels.
+- **A printed frame with flat panels:** between X −100 and 68 the body has a constant cross-section, so it's built from flat 2.4 mm panels on a frame (two formers, two longerons, a top plate). The nose and tail are multi-facet caps, two halves each. Ø10 × 2 mm magnet pairs (12 pairs, 24 magnets) hold the removable panels.
 
 All printed parts are PETG. Each fits a 195 × 175 × 175 bed **with a 1 cm margin on every side** (175 × 155 × 165), and `render.sh` enforces that.
 
@@ -75,7 +75,7 @@ python3 -I ../tools/stl_bbox.py 175 155 165 stl/*.stl    # bed check on any STLs
 ./make_pdfs.py             # just the PDF again, from the existing SVGs
 ```
 
-**To print:** open `templates/pdf/templates.pdf` in a PDF viewer (Evince is installed). It's one file: an index page (template number T01–T10, the printed parts it checks, which sheet it's on), then the sheets. Templates are packed several to an A4 sheet at true size, some rotated 90°, each labelled with its number. Print with scaling set to **"Actual size" / 100 %**, never "Fit to page", and measure the 50 mm bar on the sheet. It reads about 50.6 mm end to end: 50 mm plus the 0.5 mm end tick and the thin outline. Templates bigger than A4 are tiled over several sheets with a 15 mm overlap: cut along the dashed line and tape them edge to edge. `make_pdfs.py` uses headless Chrome.
+**To print:** open `templates/pdf/templates.pdf` in a PDF viewer (Evince is installed). It's one file: an index page (template number T01–T10, the printed parts it checks, which sheet it's on), then the sheets. Templates are packed several to an A4 sheet at true size, some rotated 90°, each labelled with its number. Print with scaling set to **"Actual size" / 100 %**, never "Fit to page", and measure the 50 mm bar on the sheet. It reads about 50.6 mm end to end: 50 mm plus the 0.5 mm end tick and the thin outline. If it still reads short or long at 100 % (some printers print 1–2 % small, and a Letter/A4 paper mismatch does it too), regenerate with a correction from your measurement: `./make_pdfs.py --scale 50/49` (wanted/measured, or a plain factor like `1.02`). Then print at 100 % again and check the bar. Templates bigger than A4 are tiled over several sheets with a 15 mm overlap: cut along the dashed line and tape them edge to edge. `make_pdfs.py` uses headless Chrome.
 
 Slices through the real part geometry, to print at **100 % (actual size, no "fit to page")** and lay the hardware on. Each has a 50 mm scale bar, so measure it first. Reference shapes (board outlines, the lidar head circle, SSD screw marks) show as thin lines or cut lines.
 
@@ -209,7 +209,9 @@ The antennas sit low so the whips, swivelled up and 15° outboard, stay below th
 - **Removable flat panels**, by hand, no tools:
   - **Lower** (`panel_lower_l/_r`, base to widest line): tongues into the floor-lip windows, plus 2 magnets into the longeron's lower flange. **The left one is the charge door.**
   - **Upper** (`panel_upper_l/_r`, shoulder break to top, with the vents): 2 magnets into the longeron's upper flange and 2 into the top plate's side flange.
-  - **Magnets: 12** (Ø10 × 2). They're glued into pockets in the frame flanges, and each panel gets a **Ø10 × 1 steel disc** glued on its inner face, inside a printed locating ring. There's no polarity to get wrong.
+  - **Magnets: 12 pairs** (24 × Ø10 × 2). One of each pair is glued into a frame flange pocket, the other into a pocket in a 1 mm boss on the panel's inner face (1.2 mm of skin stays behind it, so it doesn't show through). A pair holds about twice as hard as a magnet on a steel disc.
+  - **Polarity rule:** every magnet in a **frame** part (longerons, top plate) goes in **N side out**; every magnet in a **panel** goes in **S side out**. Mark one face of the whole stack with a marker first, and check each pair attracts before the glue sets.
+  - `panel_magnets = false` (in `parts/frame.scad`) switches the panels to Ø10 × 1 steel discs in printed locating rings instead: 12 magnets, weaker, but no polarity to get wrong.
 - **Nose and tail caps** (`panel_front_l/_r`, `panel_rear_l/_r`): two countersunk M3 each, from outside into tabs of the formers. The nose halves also hook into the front frame's lip, and the tail halves rest on the bulkhead.
 - **ReSpeaker mount:** a separate part on the nose cap, with 3 M3 from inside.
 
@@ -252,8 +254,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 
 | Item | Qty | Notes |
 |---|---|---|
-| Ø10 × 2 mm N35+ disc magnets | 12 (+ spares) | glued into the frame flanges (longerons, top plate) |
-| Ø10 × 1 mm steel discs (magnet counter-plates) | 12 | glued on the flat panels' inner faces, in the printed rings |
+| Ø10 × 2 mm N35+ disc magnets | 24 (+ spares) | 12 in the frame flanges (N out), 12 in the panel bosses (S out). With `panel_magnets = false`: 12, plus 12 Ø10 × 1 steel discs |
 | M3 × 10 countersunk | 12 | top plate (4), nose caps (4), tail caps (4), into the formers and the well |
 | M3 × 25 | 4 | longerons → formers (along X, from the cap side) |
 | M3 × 12 | 4 | former feet → floor (nuts under the floor) |
@@ -292,7 +293,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 
 ## Assembly order
 
-1. Glue the 12 magnets into the frame flanges, and the steel discs into the panels' rings. Press the M3 nuts into their traps.
+1. Glue the magnets: N side out in the frame flanges, S side out in the panel bosses (check each pair attracts). Press the M3 nuts into their traps.
 2. Join each floor half's two pieces with an **xsplice strap** underneath, bolt the halves to the rails with T-nuts, then join left and right with the **splice strap** underneath.
    - The deck spacers are optional, for bolting through to the deck plate; that needs the top plate off.
    - Slide the **front frame**'s tongue into the floor rabbet and bolt it.
@@ -365,7 +366,7 @@ The pack is a ProRange 12.8 V 6000 mAh **4S LiFePO4 with no BMS** (the "protecte
 **Mounting:** fit the pack with its lead edge toward the **rear**. The leads run under the TX2 board's rear edge to a parking spot on the floor in the **left-rear corner** (x ≈ −98, y ≈ 55–72), between the corner chamfer and the TX2's rear-left tower. There the barrel junction (battery socket ↔ robot power harness) and the balance plug stand upright, held by a zip tie through the floor slot.
 
 **Charging (iMax B6 mini):**
-1. Lift off `panel_lower_l`, the charge door: pull its top edge off its two magnets and tilt it off the floor hooks, no tools.
+1. Lift off `panel_lower_l`, the charge door: pull its top edge off its two magnet pairs and tilt it off the floor hooks, no tools.
 2. Unplug the barrel junction, which also powers the robot off, and connect the battery's barrel lead and balance lead to the B6 mini. A barrel-to-banana/XT60 adapter for the charger leads helps.
 3. Charge in **LiFe mode, 4S, balance charge** (3.6 V per cell, 14.4 V) at **2–3 A** (6 A is the pack's 1C maximum). The battery never moves.
 

@@ -2,6 +2,8 @@
 """Turn templates/*.svg into printable A4 PDFs at true 1:1 scale.
 
   ./make_pdfs.py                 → templates/pdf/templates.pdf (one file: index page + every sheet)
+  ./make_pdfs.py --scale 50/49   → the same, enlarged to undo a printer that prints 2 % small
+                                   (give "wanted/measured" from the 50 mm scale bar, or a factor)
 
 Templates are numbered T01, T02… in the order of TEMPLATES in templates.scad.
 Those that fit an A4 sheet are shelf-packed several to a sheet (rotated 90° where
@@ -173,6 +175,20 @@ def packed_page(k, n_total, placed):
 </section>''')
 
 
+SCALE = 1.0   # set by --scale: corrects a printer that prints slightly small or large
+
+
+def parse_scale(argv):
+    if "--scale" not in argv:
+        return 1.0
+    v = argv[argv.index("--scale") + 1]
+    a, _, b = v.partition("/")
+    f = float(a) / float(b) if b else float(a)
+    if not 0.9 <= f <= 1.1:
+        sys.exit(f"make_pdfs.py: --scale {v} = {f:.4f} is outside 0.9–1.1; check the measurement")
+    return f
+
+
 def render(pages, pdf_path, chrome, tmpdir):
     # one @page rule per size, applied through named pages
     sizes = sorted({(p[0], p[1]) for p in pages})
@@ -182,6 +198,7 @@ def render(pages, pdf_path, chrome, tmpdir):
 {css}
 html, body {{ margin: 0; padding: 0; }}
 .page {{ position: relative; overflow: hidden; break-after: page; }}
+.page > * {{ transform: scale({SCALE}); transform-origin: 0 0; }}
 .page:last-child {{ break-after: auto; }}
 .area {{ position: absolute; overflow: hidden; }}
 .area img {{ position: absolute; }}
@@ -278,8 +295,11 @@ def main():
         out = os.path.join(OUT, "templates.pdf")
         render([index_page(rows)] + allpages, out, chrome, tmp)
     print(f"\n{os.path.relpath(out, os.getcwd())}: index page + {len(allpages)} sheets.")
+    if SCALE != 1.0:
+        print(f"Scaled by {SCALE:.4f} to correct the printer.")
     print("Print at Actual size / 100 %, then check the 50 mm scale bar.")
 
 
 if __name__ == "__main__":
+    SCALE = parse_scale(sys.argv)
     main()

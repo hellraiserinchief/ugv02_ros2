@@ -12,8 +12,10 @@
 //         longeron's lower flange (the left one is the charge door);
 //       upper (shoulder break → top): 2 magnets into the longeron's upper flange
 //         and 2 into the top plate's side flange.
-// Magnets (Ø10 × 2) sit in the frame flanges; the panels carry a Ø10 × 1 steel
-// disc glued to the inner face, so polarity can't be glued backwards.
+// Magnets (Ø10 × 2) sit in the frame flanges. With panel_magnets = true (default)
+// the panels carry a second magnet each, in a 1 mm boss on the inner face (1.2 mm
+// of skin stays behind it): frame magnets N side out, panel magnets S side out.
+// With panel_magnets = false they carry a Ø10 × 1 steel disc instead.
 // The nose and tail stay as multi-facet caps (parts/panels.scad), screwed to the
 // formers with countersunk M3s from outside.
 //
@@ -27,7 +29,8 @@ seat_w = 12;         // L-seat width (along X) under the panel ends
 flange_l = 14;       // longeron / top-plate flange length along the facet (fits a Ø10.25 pocket with walls)
 flange_t = 3;        // flange thickness
 mitre_gap = 0.3;     // gap at each panel mitre
-steel_t = 1;         // steel disc thickness (glued on the panel's inner face)
+panel_magnets = true; // true: magnet pairs; false: frame magnets + steel discs on the panels
+steel_t = 1;         // gap behind the panel at a flange: the steel disc, or the panel-magnet boss
 d_seat = skin + fit;                 // depth of a seat face behind a panel
 d_flange = skin + fit + steel_t;     // flange face depth (leaves room for the disc)
 tpu_groove = [2.2, 1.2];             // groove for the TPU seat strip (width, depth)
@@ -68,10 +71,13 @@ module both_sides() { for (s = [-1, 1]) mirror([0, s > 0 ? 0 : 1, 0]) children()
 module steel_disc_mark(p, n) {   // a 0.4 mm recess ring on the inner face showing where to glue the steel disc
     translate(p) orient(n) translate([0, 0, -0.01]) difference() { cylinder(d = 11, h = 0.4); cylinder(d = 10.2, h = 1); }
 }
+// the panel-side magnet: a Ø14 boss steel_t tall on the inner face, pocket opening inward
+module panel_magnet_boss(p, n) translate(p) orient(n) translate([0, 0, -steel_t]) cylinder(d = 14, h = steel_t + 0.01);
+module panel_magnet_pocket(p, n) translate(p) orient(n) translate([0, 0, -steel_t]) mirror([0, 0, 1]) magnet_pocket("S");
 // a magnet pocket in a flange face at 2D point q (on the flange's outer face), opening outward along facet k's normal
 module flange_magnet(q, k, x, s) {
     n = fnrm(k);
-    translate(p3(q, x, s)) orient([0, s * n[0], n[1]]) magnet_pocket("S");   // no polarity mark: the panels carry steel discs
+    translate(p3(q, x, s)) orient([0, s * n[0], n[1]]) magnet_pocket("S");   // N side out (see README); no dimple, the rule is per part type
 }
 
 // ---------------------------------------------------------------- formers
@@ -234,7 +240,11 @@ function panel_steel_pts(kind) =   // [x, 2D point on the panel's inner face, fa
 module flat_panel(kind, s) {   // kind: "lower" | "upper"
     hook_tongues(kind == "lower" ? (s > 0 ? hooks_left : hooks_right) : []);
     difference() {
-        ext2d(prism_x[0], prism_x[1], s) if (kind == "lower") lower2d(); else upper2d();
+        union() {
+            ext2d(prism_x[0], prism_x[1], s) if (kind == "lower") lower2d(); else upper2d();
+            if (panel_magnets)
+                for (p = panel_steel_pts(kind)) let(n = fnrm(p[2])) panel_magnet_boss(p3(p[1], p[0], s), [0, s * n[0], n[1]]);
+        }
         // the TX2 rear-left tower region etc. never reach the skin; only cut-outs here
         if (kind == "lower") speaker_grille(s);
         if (kind == "upper") { shoulder_vents(s); mast_opening(); }
@@ -247,7 +257,9 @@ module flat_panel(kind, s) {   // kind: "lower" | "upper"
             translate([-RR, -RR, floor_top - 1]) cube([2 * RR, 2 * RR, lip_h + 1]);
         }
         // steel-disc locating rings on the inner face
-        for (p = panel_steel_pts(kind)) let(n = fnrm(p[2])) steel_disc_mark(p3(p[1], p[0], s), [0, s * n[0], n[1]]);
+        for (p = panel_steel_pts(kind)) let(n = fnrm(p[2]), q = p3(p[1], p[0], s), m = [0, s * n[0], n[1]]) {
+            if (panel_magnets) panel_magnet_pocket(q, m); else steel_disc_mark(q, m);
+        }
     }
 }
 
