@@ -71,7 +71,7 @@ function hook_pt(x, s) = ray_to_margin([x, 0, floor_top + 2], [0, s, 0], skin + 
 hooks_front = [for (s = [-1, 1]) ray_to_margin([96, s * 30, floor_top + 2], [1, 0, 0], skin + fit + lip_w / 2)];
 // hooks sit clear of the speaker pods (left X −38…18, right X −73…−17) and the TX2 towers
 hooks_left  = [for (x = [-85, -55, 50]) hook_pt(x, 1)];
-hooks_right = [for (x = [-5, 18, 50]) hook_pt(x, -1)];
+hooks_right = [for (x = [2, 18, 50]) hook_pt(x, -1)];   // windows must not straddle floor_split (x −12)
 function hooks_for(panel) =
     panel == "left_r"  ? [for (p = hooks_left)  if (p[0] < seam_mid_x) p]
   : panel == "left_f"  ? [for (p = hooks_left)  if (p[0] >= seam_mid_x) p]

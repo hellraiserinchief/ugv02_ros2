@@ -141,6 +141,9 @@ module rake_exhaust() {      // "platypus" slots in the tail rake
 }
 module estop_opening() {
     translate([sh_tail_x - 20, estop_c[1], estop_c[2]]) rotate([0, 90, 0]) cylinder(d = 46, h = estop_c[0] - 0.5 - (sh_tail_x - 20));
+    // The opening dips into the bulkhead window, which would leave a loose sliver of
+    // skin between them and the centre seam: clear that strip too
+    translate([sh_tail_x - 20, estop_c[1], bulk_z[1] - 1]) cube([estop_c[0] - 0.5 - (sh_tail_x - 20), -estop_c[1] + 1, estop_c[2] - 46 / 2 - bulk_z[1] + 8]);
 }
 module bulkhead_window() {
     translate([sh_tail_x - 5, -bulk_y - fit, -1]) cube([20, 2 * (bulk_y + fit), bulk_z[1] + fit + 1]);
