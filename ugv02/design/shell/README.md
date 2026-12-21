@@ -27,7 +27,7 @@ Other views are in `renders/`: `assembled_rear`, `assembled_side`, `assembled_to
 | `parts/frame.scad` | The frame (formers, longerons, top plate) and the flat panels, built from the exact 2D cross-section with mitred edges |
 | `lib/fasteners.scad`, `lib/magnets.scad` | Hole, nut-trap and magnet-pocket cutters |
 | `parts/structure.scad` | Bolted parts and the internal layout (battery, hub, SSD, buck, speakers, fan, E-stop, rear I/O) |
-| `parts/panels.scad` | The panels, with the camera window, ReSpeaker pocket, fan grille, speaker grilles, vents, E-stop opening and bulkhead window |
+| `parts/panels.scad` | The panels, with the camera window, ReSpeaker mount, fan grille, speaker grilles, vents, E-stop opening and bulkhead window |
 | `vitamins/` | Bought-in parts at real dimensions (see sources below), including the Kinect placeholder, and the cable runs |
 | `lib/body.scad` | Builds the shell body's facet planes from the profile in `params.scad` |
 | `frames.yaml` | Sensor poses for the URDF (`laser_frame`, `camera_link`, `kinect_link`, `respeaker_link`, speakers) |
@@ -140,7 +140,7 @@ $SS --export-gcode --load $CFG/printer/0.4mm-nozzle-UBL.ini --load $CFG/filament
 
 The PLA profile has no density, so SuperSlicer reports 0 g. Weight ≈ length (mm) × 2.405 mm² × 1.24 g/cm³ ÷ 1000.
 
-**Frame design, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **38 h 52 m** (≈ 739 g), `-fast` **30 h 28 m** (≈ 739 g), `-fast-prototype` **27 h 55 m** (≈ 610 g).
+**Frame design, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **38 h 41 m** (≈ 734 g), `-fast` **30 h 19 m** (≈ 734 g), `-fast-prototype` **27 h 47 m** (≈ 606 g).
 
 The shell itself (frame, flat panels and caps) is about 13 h 45 m on `-fast`, against about 14 h 50 m for the previous 8 big panels. The removable side panels take 3 h 47 m in all, vs 7 h 45 m before. Per part on `-fast`:
 
@@ -175,9 +175,9 @@ The nose caps still need supports touching the build plate only, for the undercu
 | 62.5–69.5 | 2.5" SSD flat on the two battery-hoop bridges |
 | 72 | **Jetson TX2 carrier PCB** on 4 printed towers at its mini-ITX holes. It isn't rotated: the camera (E3326, flat on J22, sensor beside J26) looks forward at z 88.6, and the I/O edge (DC jack at the front-left corner, USB3, antennas) faces the rover's **left**. The board is shifted 4 mm right so right-angle plugs fit inside the left wall |
 | 76–88 | Chine and near-vertical wall (widest, ±101): room for the right-angle plugs on the TX2's left edge. The nose chin line is at z 76, with a large flat nose face (cut 32 mm back, leaning back 12°) |
-| 140 | Plateau (clear). The **ReSpeaker** sits on a separate printed faceted mount (`respeaker_mount`) screwed onto the nose, tilted 45° to face forward-up, left of centre so it stays out of the TX2 camera's view. It has a grille cover; its plug edge faces forward-down, so down-angle plugs drop straight into the nose. Cover top ≈ z 156, below the lidar scan plane |
+| 140 | Plateau. The **ReSpeaker** lies flat on it just in front of the lidar well, on a 3 mm printed ring (`respeaker_mount`) under its grille cover. The 3 M2 screws clamp cover, board, ring and top plate (nuts under the plate), so it lifts off with the top plate. Its plug edge faces forward; down-angle plugs drop through a slot in the plate. Cover top ≈ z 155.5, 9 mm below the lidar scan plane |
 | 122.6–142 | **Lidar well**: the lidar sits *in* the body at the rear, on a tray bolted to the rear-tower beam. Its floor clears the TX2 heatsink, and its tail overhangs the rear wall by about 32 mm |
-| 164.6 | RPLidar scan plane, clear of everything (plateau 140, ReSpeaker 145, antenna tips ≈ 145). Lidar top ≈ 177 |
+| 164.6 | RPLidar scan plane, clear of everything (plateau 140, ReSpeaker cover 155.5, antenna tips ≈ 145). Lidar top ≈ 177 |
 
 **Rear wall (I/O bulkhead, bolted and flush with the skin), seen from behind.** From the rover's left (+Y) to its right (−Y):
 
@@ -203,7 +203,7 @@ The antennas sit low so the whips, swivelled up and 15° outboard, stay below th
   - **Polarity rule:** every magnet in a **frame** part (longerons, top plate) goes in **N side out**; every magnet in a **panel** goes in **S side out**. Mark one face of the whole stack with a marker first, and check each pair attracts before the glue sets.
   - `panel_magnets = false` (in `parts/frame.scad`) switches the panels to Ø10 × 1 steel discs in printed locating rings instead: 12 magnets, weaker, but no polarity to get wrong.
 - **Nose and tail caps** (`panel_front_l/_r`, `panel_rear_l/_r`): two countersunk M3 each, from outside into tabs of the formers. The tail halves rest on the bulkhead.
-- **ReSpeaker mount:** a separate part on the nose cap, with 3 M3 from inside.
+- **ReSpeaker mount:** a flat ring on the top plate, clamped by the cover's 3 M2 screws.
 
 **Removing panels:** lower and upper panels come off by hand. The top plate and caps need a screwdriver (TX2 work, nose and tail access).
 
@@ -222,7 +222,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | `battery_hoop` | 2 | on its side | none |
 | `speaker_pod_left/right` | 1 + 1 | as installed (foot on the bed, plate 5° off vertical) | none |
 | `speaker_cup` | 2 | closed end on the bed (flange at the top) | none (sealed back box: protects the cone and magnet, keeps loose screws off the magnet, improves bass) |
-| `respeaker_mount` | 1 | top face on the bed (the underside that follows the nose faces up) | none |
+| `respeaker_mount` | 1 | flat | none (3 mm ring) |
 | `respeaker_cover` | 1 | top on the bed | none (faceted grille cap over the bare ReSpeaker board) |
 | `fan_bracket` | 1 | fan plate flat on the bed, arm up | none |
 | `lidar_well` | 1 | as installed (floor on the bed) | none |
@@ -256,8 +256,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | M3 × 4 | 4 | SSD bottom holes, up through the hoop bridges |
 | M3 × 12 | 2 | lidar well → rear-tower beam (nuts trapped in the beam) |
 | M2.5 × 8 + nuts | 4 | RPLidar → well (screws from below, nuts in the bosses) |
-| M2 × 16 | 3 | ReSpeaker cover → board → mount bosses (the cover's posts clamp the board) |
-| M3 × 10 | 3 | ReSpeaker mount ← from inside the front panel (self-tap into the mount) |
+| M2 × 20 + nut | 3 | ReSpeaker cover → board → mount ring → top plate, nut underneath |
 | M2 × 6 self-tap | 2 | amp |
 | M3 hex nuts | ~45 | |
 | 22 mm E-stop, **one** NC contact block | 1 | ≤ 30 mm deep behind the panel. A stacked second block hits the TX2 heatsink |
@@ -277,7 +276,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | RP-SMA bulkhead ↔ RP-SMA pigtail, ~30 cm | 2 | TX2 Wi-Fi from the carrier's antenna bracket (left edge) to the rear bulkhead (one crosses to the right hole) |
 | SMA bulkhead pigtail, 15 cm | 1 | rover antenna, if its lead won't reach |
 | 4-wire Dupont extension, 10–15 cm | 1–2 | rover OLED; TX2 OLED from J21 |
-| Short USB extension (male/female) | 1 | ReSpeaker on the removable nose cap |
+| Short USB extension (male/female) | 1 | ReSpeaker on the removable top plate |
 | SATA data + power cable, 20 cm | 1 | (from the BOM) |
 | Zip ties (2.5 mm) | ~20 | floor and mast-leg tie slots |
 
@@ -295,7 +294,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 6. Fit the **TX2 carrier** on the towers (4 × M3 × 12; the front-right corner also clamps the **fan bracket**). Connect the right-angle DC plug and the down-angle USB.
 7. Bolt the **lidar well** onto the rear-tower beam (2 × M3 × 12), then plug the 7-pin cable into the lidar's underside connector (left side with the head pointing forward, 18 mm forward of the tail-left standoff) and feed the plug down through the slot in the well floor, then mount the lidar from below (4 × M2.5). The wires bend forward over the notch in the rear-tower beam into the body. Strap the Kinect onto its shelf.
 8. **Frame:** screw the four former halves to the floor, then the longerons to the formers, then the top plate (4 countersunk M3). Press the TPU strips into the formers' seat grooves.
-9. **Caps:** fit the tail halves (rest on the bulkhead, 2 M3 each) and the nose halves (2 M3 each). The ReSpeaker mount goes on the left nose half; plug its USB and audio first.
+9. **Caps:** fit the tail halves (rest on the bulkhead, 2 M3 each) and the nose halves (2 M3 each).
 10. **Panels:** upper panels onto their magnets, then lower panels (tongues into the floor lip, then swing onto the magnets).
 
 ## Cable plan
@@ -311,8 +310,8 @@ These runs are drawn in colour in `internals_iso.png` (`show_cables=true`; the w
 | Hub → **RPLidar** | The 7-pin cable plugs into the lidar's underside (left side, 18 mm forward of the tail-left standoff, outer edge in line with it) through a slot in the well floor, runs forward over a notch in the rear-tower beam, then down behind the TX2 rear edge to the USB adapter and the hub. The plug's depth below the standoffs is still estimated (10 mm) |
 | TX2 micro-USB **OTG** → **ESP32** | From the OTG port on the TX2's left edge, down the left wall, through the left pass-hole, along the raceway and down the driver-board access hole to its USB-C port |
 | Hub → **Kinect** | Forward along the right floor and up beside the Kinect bracket |
-| Hub → **ReSpeaker** | Forward along the right floor and up into the nose, into the pod's slot (down-angle micro-USB). **Leave a service loop or a USB joint**: the front halves lift off |
-| ReSpeaker 3.5 mm → amp → speakers | From the pod's slot back through the nose to the amp on the hub. Right speaker is direct; the left one crosses under the floor via the raceway |
+| Hub → **ReSpeaker** | Up past the fan to the slot in the top plate (down-angle micro-USB). **Leave a service loop or a USB joint**: the top plate lifts off with it |
+| ReSpeaker 3.5 mm → amp → speakers | From the top-plate slot down to the amp on the hub. Right speaker is direct; the left one crosses under the floor via the raceway |
 | SSD → TX2 SATA | From the SSD on the battery, round the carrier's left-rear corner |
 | J21 3.3 V + I²C → TX2 OLED and INA219 (in parallel); rear button → S4 | Along the right edge over the carrier (J21 and S4 are on the right/front edge), down between the mast legs to the bulkhead |
 | Rover switch, charge port, OLED, antenna | Deck holes → raceway → rear pass-hole → bulkhead (≈ 10 cm extension for the OLED) |
@@ -380,4 +379,4 @@ The usual INA219 0.1 Ω shunt tops out around 3.2 A, so a **0.05 Ω shunt** (6.4
 - The TX2 dev-kit carrier is 170 × 170 mm and its I/O plugs come out of its left edge, so the body is wide: about 258 × 202 mm in plan, plus the Kinect bar (±115) and the lidar tail. Rev 2 lowered it: plateau 140 (was 160), scan plane 164.6 (was 217), lidar top about 177 (was 229) above the deck.
 - With `hex_lighten=true`, each panel takes about 3–4 minutes to render in OpenSCAD 2021 (CGAL); `assembled_iso_hex.png` shows that look. A newer OpenSCAD with the manifold backend is much faster.
 - The camera window is a 56 × 36° FOV pyramid from a lens about 43 mm behind the nose skin. Shrink `cam_hfov` / `cam_vfov` if you want a smaller hole.
-- The left nose cap carries the ReSpeaker mount, so its USB and audio need a service loop or an inline joint.
+- The top plate carries the ReSpeaker, so its USB and audio need a service loop or an inline joint.

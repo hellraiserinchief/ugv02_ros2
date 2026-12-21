@@ -2,15 +2,13 @@
 // parts/frame.scad) and their cut-outs, plus the ReSpeaker mount. Each cap is
 // shell skin ∩ region, plus seam ribs. Modelled in deck coordinates as assembled.
 
-// ReSpeaker on a faceted pod on the nose, tilted 45° (facing forward-up), left of
-// centre to stay clear of the TX2 camera's view. Its USB / 3.5 mm edge faces
-// forward-down, so down-angle plugs drop through a slot straight into the nose.
-rs_tilt = 45;  rs_yaw = 180;  rs_pod_r = 38;  rs_pod_depth = 34;
-rs_aim = [30, 124];                                        // Y, Z of the pod centre
-rs_surf = ray_to_margin([60, rs_aim[0], rs_aim[1]], [1, 0, 0], 0);
-rs_n = [sin(rs_tilt), 0, cos(rs_tilt)];
-rs_C = rs_surf + rs_n * 6;                                 // PCB top centre, 6 mm proud of the skin
-module rs_frame() translate(rs_C) rotate([0, rs_tilt, 0]) rotate(rs_yaw) children();
+// ReSpeaker flat on the plateau, just in front of the lidar well, on a thin printed
+// pedestal. Cover, board, pedestal and top plate are clamped by the same 3 M2 screws
+// (nuts under the plate), so the whole unit lifts off with the top plate. Its USB /
+// 3.5 mm edge faces forward; down-angle plugs drop through a slot in the plate.
+rs_yaw = 180;  rs_ped_h = 3;  rs_x = -4;
+rs_C = [rs_x, 0, sh_top_z + rs_ped_h + rs_pcb_t];          // PCB top centre (cover top ≈ z 155.5, scan plane 164.6)
+module rs_frame() translate(rs_C) rotate(rs_yaw) children();
 cam_hfov = 56;  cam_vfov = 36;        // camera window cone (deg); widen if the image vignettes
 well_hole = [[well_x[0] - 1.5, well_x[1] + 1.5], [-well_y - 1.5, well_y + 1.5]];
 
@@ -39,60 +37,35 @@ module fan_grille() {
     for (dy = [-15 : 6 : 15]) translate([fan_c[0] + 8, fan_c[1] + dy - 1.6, fan_c[2] - 11]) cube([60, 3.2, 28]);   // starts above the Kinect slot (z 78), so the skin between keeps a side root
 }
 // ---------------------------------------------------------------- ReSpeaker mount
-// A separate printed part: the faceted pod minus the shell, so its underside sits
-// exactly on the nose facets. It holds the board (pocket, header-pin slots, cable
-// slot, M2 holes for the cover screws) and is fixed with 3 M3 screws from inside
-// the front panel, self-tapping into the mount where it is thick enough.
-function _Ry(a) = [[cos(a), 0, sin(a)], [0, 1, 0], [-sin(a), 0, cos(a)]];
-function _Rz(a) = [[cos(a), -sin(a), 0], [sin(a), cos(a), 0], [0, 0, 1]];
-function rs_w(p) = rs_C + _Ry(rs_tilt) * (_Rz(rs_yaw) * p);                 // pod frame → deck frame
-function rs_surf_z(x, y, z = -40) = (z < 0 && shell_margin(rs_w([x, y, z])) > 0) ? rs_surf_z(x, y, z + 0.25) : z;
-// [x, y] in the pod frame: the mount is ≥ 7.5 mm thick here and clear of the board's M2
-// holes, the header-pin slots and the cable slot
-rs_attach = [[27, 0], [-19.05, -11], [-7.5, -28]];
-rs_recess = 4;   // clearance under the board for its bottom-side parts (header pins get their own slots)
-module rs_pod() {
-    rs_frame() hull() {
-        translate([0, 0, -3]) rotate(22.5) cylinder(r = rs_pod_r, h = 3, $fn = 8);
-        translate([0, 0, -rs_pod_depth]) rotate(22.5) cylinder(r = rs_pod_r - 12, h = 0.1, $fn = 8);
+// A flat octagonal ring (the cover's outline) with the 3 M2 bosses bridged to it:
+// the board rests on it 3 mm clear of the plate (its header pins drop through slots
+// in the plate). Prints flat, nothing overhangs.
+rs_ring_in = 33;   // inner octagon circumradius (the board, r 35, overlaps the ring by ≥ 4.5)
+module respeaker_mount() rs_frame() respeaker_mount_local();
+module respeaker_mount_local() {
+    translate([0, 0, -rs_pcb_t - rs_ped_h]) difference() {
+        union() {
+            difference() {
+                rotate(22.5) cylinder(r = rs_cover_r[0], h = rs_ped_h, $fn = 8);
+                translate([0, 0, -1]) rotate(22.5) cylinder(r = rs_ring_in, h = rs_ped_h + 2, $fn = 8);
+            }
+            for (h = rs_holes) hull() {
+                translate([h[0], h[1], 0]) cylinder(d = 6, h = rs_ped_h);
+                translate([h[0] / norm(h) * (rs_ring_in - 1), h[1] / norm(h) * (rs_ring_in - 1), 0]) cylinder(d = 4, h = rs_ped_h);
+            }
+        }
+        translate([0, 0, rs_ped_h + rs_pcb_t]) rs_plug_slot();
+        for (h = rs_holes) translate([h[0], h[1], -1]) cylinder(d = 2.4, h = rs_ped_h + 2);
     }
 }
-module rs_through_cuts() {   // openings that go through the mount AND the panel skin under it
+module rs_plug_slot() translate([-rs_d / 2 - 20, -16, -60]) cube([26, 32, 62]);   // local frame, z 0 = board top
+module respeaker_mount_print() translate([0, 0, rs_ped_h + rs_pcb_t]) respeaker_mount_local();
+module respeaker_plate_cuts() {    // in the top plate: plug slot, header-pin slots, M2 holes
     rs_frame() {
-        for (s = [-1, 1]) translate([-5, s * 21.6 - 2, -12]) cube([22, 4, 12]);             // header pins
-        translate([-rs_d / 2 - 20, -16, -60]) cube([26, 32, 62]);                           // plug / cable slot into the nose
-        translate([0, 0, -60]) cylinder(r = 14, h = 51);                                    // vent + cable access under the board
+        rs_plug_slot();
+        for (s = [-1, 1]) translate([-5, s * 21.6 - 2.25, -30]) cube([22, 4.5, 30]);
+        for (h = rs_holes) translate([h[0], h[1], -30]) cylinder(d = 2.4, h = 30);
     }
-}
-module respeaker_mount() {
-    difference() {
-        rs_pod();
-        shell_outer();
-        rs_through_cuts();
-        rs_frame() {
-            translate([0, 0, -rs_pcb_t]) cylinder(d = rs_d + 0.6, h = 10);                   // board pocket
-            translate([0, 0, -rs_pcb_t - rs_recess]) cylinder(r = 32, h = rs_recess + eps); // room under the board
-            for (h = rs_holes) translate([h[0], h[1], -30]) cylinder(d = 1.7, h = 30);      // M2 self-tap (cover screws)
-            for (a = rs_attach) translate([a[0], a[1], -40]) cylinder(d = m3_tap, h = 40 + rs_surf_z(a[0], a[1]) + 7);   // M3 from inside
-        }
-    }
-    // bosses round the M2 holes, each with a spoke out to the solid rim: where the nose
-    // surface comes close under the board the recess reaches it, and a bare boss would
-    // stand loose on the panel instead of being part of the mount
-    difference() { rs_frame() for (h = rs_holes) difference() {
-        hull() {
-            translate([h[0], h[1], -rs_pcb_t - rs_recess - eps]) cylinder(d = 6, h = rs_recess + eps);
-            translate([h[0] / norm(h) * 33.5, h[1] / norm(h) * 33.5, -rs_pcb_t - rs_recess - eps]) cylinder(d = 4, h = rs_recess + eps);
-        }
-        translate([h[0], h[1], -30]) cylinder(d = 1.7, h = 40);
-    } shell_outer(); }   // trimmed to the nose surface like the rest of the mount
-}
-module respeaker_mount_print() {   // top face on the bed, the conforming underside up
-    rotate([180, 0, 0]) rotate(-rs_yaw) rotate([0, -rs_tilt, 0]) translate(-rs_C) respeaker_mount();
-}
-module respeaker_panel_cuts() {    // in the front panel: the through-openings + M3 clearance holes
-    rs_through_cuts();
-    rs_frame() for (a = rs_attach) translate([a[0], a[1], -40]) cylinder(d = m3_clear, h = 40 + rs_surf_z(a[0], a[1]) + 0.5);
 }
 
 // ReSpeaker cover: a low faceted cap over the bare board. Three posts land on the
@@ -105,7 +78,7 @@ module respeaker_cover_local() {
     difference() {
         union() {
             difference() {
-                hull() {
+                hull() {   // the skirt rests on the board's top edge (a 1.5 mm vent gap round the board below it)
                     rotate(22.5) cylinder(r = rs_cover_r[0], h = 0.01, $fn = 8);
                     translate([0, 0, rs_cover_h]) rotate(22.5) cylinder(r = rs_cover_r[1], h = 0.01, $fn = 8);
                 }
@@ -164,8 +137,8 @@ module mast_opening() {   // the sunken lidar well passes through the plateau he
     translate([well_hole[0][0], well_hole[1][0], well_floor[0] - 1])
         cube([well_hole[0][1] - well_hole[0][0], well_hole[1][1] - well_hole[1][0], 60]);
     // room for the lidar's plug, which hangs below the well floor
-    translate([lidar_xc + lidar_conn[0][0] - 3, lidar_conn[1][0] - 2, lidar_mount_z - lidar_conn_drop - 3])
-        cube([lidar_conn[0][1] - lidar_conn[0][0] + 6, lidar_conn[1][1] - lidar_conn[1][0] + 4, 20]);
+    translate([lidar_xc + lidar_conn_slot[0][0], lidar_conn_slot[1][0], lidar_mount_z - lidar_conn_drop - 3])
+        cube([lidar_conn_slot[0][1] - lidar_conn_slot[0][0], lidar_conn_slot[1][1] - lidar_conn_slot[1][0], 20]);
 }
 module kinect_slot() {    // the Kinect bar passes through the nose as a chin
     translate([kinect_c[0] - kinect_dims[0] / 2 - 4, -RR / 2, kinect_c[2] - 4]) cube([RR, RR, kinect_dims[2] + 6]);
@@ -195,7 +168,7 @@ module _facet_zone(i) {
 }
 module hex_keepouts(name) {
     base = panel_base(name);
-    rs_frame() translate([0, 0, -50]) cylinder(r = rs_pod_r + 10, h = 80);
+    rs_frame() translate([0, 0, -50]) cylinder(r = rs_cover_r[0] + 10, h = 80);
     for (s = [-1, 1]) at_speaker(s) translate([0, 0, -20]) cylinder(d = 64, h = 60);
     translate([tx2_lens[0], -90, tx2_top_z]) cube([120, 120, 80]);                   // camera window
     translate([fan_c[0], fan_c[1] - 26, fan_c[2] - 24]) cube([120, 52, 48]);          // fan grille
@@ -236,7 +209,7 @@ module panel(name, kinect = with_kinect) {   // the nose and tail caps
         }
         lip_clearance();
         for (b = cap_screw_pts(which)) if (sign(b[0][1]) == (name[len(name) - 1] == "l" ? 1 : -1)) cap_screw_countersink(b);
-        if (base == "front") { camera_window(); camera_tunnel(); fan_grille(); respeaker_panel_cuts(); if (kinect) kinect_slot(); }
+        if (base == "front") { camera_window(); camera_tunnel(); fan_grille(); if (kinect) kinect_slot(); }
         if (base == "rear")  { bulkhead_window(); estop_opening(); if (!hex_lighten) rake_exhaust(); mast_opening(); }
         if (hex_lighten) panel_hex_cuts(name);
     }

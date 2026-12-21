@@ -47,16 +47,14 @@ frames:
       estimates (measure). Power is 5 V + 3.3 V + 1.8 V. The depth and RGB optical frames hang off this with
       their own offsets: IR camera at about y −0.038, RGB at about y +0.012.
 
-  respeaker_link:         # ReSpeaker Mic Array v2.0, PCB centre, top face, on the nose pod
+  respeaker_link:         # ReSpeaker Mic Array v2.0, PCB centre, top face, flat on the plateau
     parent: deck
-    xyz: [0.1012, 0.030, 0.1282]
-    rpy: [0.0, -0.7854, 3.1416]   # board tilted 45° to face forward-up; its USB/3.5 mm edge points forward-down
+    xyz: [-0.004, 0.0, 0.1445]
+    rpy: [0.0, 0.0, 3.1416]       # flat; its USB/3.5 mm edge points forward (+X)
     notes: >
-      Tilted 45°, so the XVF-3000's DOA angle φ' is measured in the board's
-      plane. For sound sources near robot height, the true azimuth is
-      atan2(sin φ' · cos 45°, cos φ') (in the board's own angle convention),
-      then add the board's yaw offset. Calibrate once with a clap straight
-      ahead and to the side.
+      Flat, just in front of the lidar well, so the XVF-3000's DOA angle is the
+      azimuth directly; add the board's yaw offset (π). Calibrate once with a
+      clap straight ahead.
 
   speaker_left_link:      # 50 mm driver cone centre; the axis points out of the left side
     parent: deck

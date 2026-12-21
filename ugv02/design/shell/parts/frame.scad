@@ -223,6 +223,7 @@ module top_plate() {
             translate([0, 0, skin + 1 - 1.7]) cylinder(d1 = m3_clear, d2 = 6.4, h = 1.7 + eps);   // countersink
         }
         mast_opening();
+        respeaker_plate_cuts();
     }
 }
 // bosses that take the top-plate screws: on the front former (part of it) and on the lidar well's front wall
@@ -265,23 +266,29 @@ module flat_panel(kind, s) {   // kind: "lower" | "upper"
 // Countersunk M3 from outside through the cap skin into a tab of the former that
 // reaches 8 mm under the cap. [point on the outer skin, outward normal]
 // The nose and tail facets cut into the prism right next to the seams, so the points
-// are searched on the real outer surface: for each side and level (lower / upper
-// facet heights), the spot 4–7 mm past the seam where the countersink rim sits
-// furthest inside a single facet.
+// are searched on the real outer surface, 4–7 mm past the seam: for each side, one
+// low (z 30–80, walking down the side) and one high (z ≥ 96, walking down the side
+// and across the top), each where the countersink rim sits furthest inside a single
+// facet and its tab stays off the longeron screw.
 cap_rim_r = 3.5;   // countersink rim radius + margin
 function _surf_y(P, x, z, s) =   // outer surface Y on side s at (x, z)
     s * min([for (p = P) if (s * p[0][1] > 1e-6) (p[1] - p[0][0] * x - p[0][2] * z) / (s * p[0][1])]);
+function _surf_z(P, x, y) =      // outer surface Z (from above) at (x, y)
+    min([for (p = P) if (p[0][2] > 1e-6) (p[1] - p[0][0] * x - p[0][1] * y) / p[0][2]]);
 function _active(P, q) = let(m = [for (p = P) abs(p[1] - p[0] * q)]) search(min(m), m)[0];
 function _face_margin(P, q, i) = min([for (j = [0 : len(P) - 1]) if (j != i) P[j][1] - P[j][0] * q]);
-function _cap_candidates(which, s, zs) =
+// a cap tab (14 × 14) must stay off the longeron screw: its head and driver path run along X at the joint
+function _clear_of_longeron(which, q) = min([for (j = longeron_joints(which)) max(abs(q[1] - j[1]), abs(q[2] - j[2]))]) >= 10.5;
+function _surface_pts(which, s, high) =
     let(P = shell_planes(), x0 = which == "front" ? prism_x[1] : prism_x[0], dx = which == "front" ? 1 : -1)
-    [for (o = [4 : 0.5 : 7], z = zs)
-        let(x = x0 + dx * o, q = [x, _surf_y(P, x, z, s), z], i = _active(P, q), m = _face_margin(P, q, i))
-        if (m >= cap_rim_r) [m, q, P[i][0]]];
+    [for (o = [4 : 0.5 : 7]) let(x = x0 + dx * o) each concat(
+        [for (z = high ? [96 : 2 : 136] : [30 : 2 : 80]) [x, _surf_y(P, x, z, s), z]],
+        high ? [for (y = [40 : 2 : 90]) let(z = _surf_z(P, x, s * y)) if (z >= 96) [x, s * y, z]] : [])];
+function _cap_candidates(which, s, high) = let(P = shell_planes())
+    [for (q = _surface_pts(which, s, high)) let(i = _active(P, q), m = _face_margin(P, q, i))
+        if (m >= cap_rim_r && _clear_of_longeron(which, q)) [m, q, P[i][0]]];
 function _best(c) = let(m = [for (e = c) e[0]], k = search(max(m), m)[0]) [c[k][1], c[k][2]];
-function cap_screw_pts(which) =
-    [for (s = [-1, 1], zs = [[for (z = [30 : 2 : 80]) z], [for (z = [96 : 2 : 136]) z]])
-        _best(_cap_candidates(which, s, zs))];
+function cap_screw_pts(which) = [for (s = [-1, 1], high = [false, true]) _best(_cap_candidates(which, s, high))];
 module former_cap_tab(b, which) {
     xs = which == "front" ? [prism_x[1] - eps, prism_x[1] + 10] : [prism_x[0] - 10, prism_x[0] + eps];
     intersection() {

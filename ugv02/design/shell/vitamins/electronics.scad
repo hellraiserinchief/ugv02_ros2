@@ -73,6 +73,9 @@ lidar_scan_h = 37;                            // EST: scan plane above the mount
 // Measured: 22 × 10 mm, starting 18 mm forward of the tail-left standoff, its outer
 // side in line with that standoff's outer side (standoff taken as Ø5).
 lidar_conn = [[-42 + 2.5 + 18, -42 + 2.5 + 18 + 22], [20 + 2.5 - 10, 20 + 2.5]];   // local X span, Y span
+// clearance slot round the connector in the well floor and the shell: 3 mm behind it and
+// 2 mm inboard, 10 mm forward (away from the motor) and 10 mm toward the outer edge for the plug and its wires
+lidar_conn_slot = [[lidar_conn[0][0] - 3, lidar_conn[0][1] + 10], [lidar_conn[1][0] - 2, lidar_conn[1][1] + 10]];
 lidar_conn_drop = 10;                         // EST: header + mated plug below the mounting face; wires then bend forward
 
 module rplidar_a1() {

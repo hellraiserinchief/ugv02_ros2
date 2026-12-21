@@ -28,7 +28,7 @@ beam_x   = [-97, -88];                  // top beam X span
 beam_top = well_floor[0];               // the lidar well bolts straight onto the beam
 beam_h   = 8;
 mast_y   = 38;
-well_bolt_y = [-27, 32];   // the +Y bolt clear of the lidar connector notch
+well_bolt_y = [-27, 36];   // the +Y bolt clear of the lidar connector slot (Y ≤ 32.5)
 tower_d  = 10;
 floor_x  = [-107, 86];
 floor_wire_hole = [[-108, -96], [-32, 32]];   // behind the mast: deck I/O wires → rear bulkhead
@@ -468,7 +468,6 @@ module fan_bracket() {
 lidar_holes_deck = [for (h = lidar_holes) [lidar_xc + h[0], h[1]]];
 well_x = [lidar_xc - (lidar_L - lidar_axis_from_head) - 3, lidar_xc + lidar_axis_from_head + 3];
 well_y = 43;                             // 5 mm side gaps so the tail ribbon can run forward beside the base
-well_cable_hole = [[-114, -102], [27, 42]];   // inside the body, behind the TX2 rear edge
 well_wall = 2.4;
 module lidar_well() {
     well_top_bosses();   // take the top plate's rear screws (parts/frame.scad)
@@ -500,13 +499,10 @@ module lidar_well() {
         translate([lidar_xc + lidar_boss_x, 0, well_floor[0] - 1]) cylinder(d = lidar_boss_d + 3, h = 10);
         // slot under the lidar's 7-pin connector (left edge, near the axis): the plug goes in
         // from below through here, and its wires run forward over the beam notch into the body
-        translate([lidar_xc + lidar_conn[0][0] - 3, lidar_conn[1][0] - 2, well_floor[0] - 1])
-            cube([lidar_conn[0][1] - lidar_conn[0][0] + 6, lidar_conn[1][1] - lidar_conn[1][0] + 4, 10]);
-        // spare cable hole behind the TX2 rear edge
-        translate([well_cable_hole[0][0], well_cable_hole[1][0], well_floor[0] - 1])
-            cube([well_cable_hole[0][1] - well_cable_hole[0][0], well_cable_hole[1][1] - well_cable_hole[1][0], 10]);
+        translate([lidar_xc + lidar_conn_slot[0][0], lidar_conn_slot[1][0], well_floor[0] - 1])
+            cube([lidar_conn_slot[0][1] - lidar_conn_slot[0][0], lidar_conn_slot[1][1] - lidar_conn_slot[1][0], 10]);
         // drain/vent slots in the floor
-        for (x = [lidar_xc - 20 : 10 : lidar_xc + 20]) translate([x - 1.5, -12, well_floor[0] - 1]) cube([3, 24, 10]);
+        for (x = [lidar_xc - 20 : 10 : lidar_xc + 20]) translate([x - 1.5, -12, well_floor[0] - 1]) cube([3, lidar_conn_slot[1][0] - 2 + 12, 10]);   // stop 2 mm short of the connector slot
     }
 }
 
