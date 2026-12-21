@@ -22,7 +22,7 @@
 // The cross-section is built in 2D, (u, v) = (|Y|, Z) for the left half, and
 // mirrored for the right. Panels meet at mitres on the crease bisectors.
 
-prism_x = [-100, 68];
+prism_x = [seam_rear_x, seam_front_x];
 former_t = 4;        // former thickness along X
 former_d = 8;        // former band depth inside the skin
 seat_w = 12;         // L-seat width (along X) under the panel ends
@@ -65,7 +65,6 @@ function p3(p, x, s) = [x, s * p[0], p[1]];
 module ext2d(x0, x1, s) {   // extrude a 2D (u, v) child from x0 to x1 on side s
     mirror([0, s > 0 ? 0 : 1, 0]) translate([x0, 0, 0]) rotate([90, 0, 90]) linear_extrude(x1 - x0) children();
 }
-module both_sides() { for (s = [-1, 1]) mirror([0, s > 0 ? 0 : 1, 0]) children(); }
 
 // ---------------------------------------------------------------- shared helpers
 module steel_disc_mark(p, n) {   // a 0.4 mm recess ring on the inner face showing where to glue the steel disc
@@ -73,11 +72,11 @@ module steel_disc_mark(p, n) {   // a 0.4 mm recess ring on the inner face showi
 }
 // the panel-side magnet: a Ø14 boss steel_t tall on the inner face, pocket opening inward
 module panel_magnet_boss(p, n) translate(p) orient(n) translate([0, 0, -steel_t]) cylinder(d = 14, h = steel_t + 0.01);
-module panel_magnet_pocket(p, n) translate(p) orient(n) translate([0, 0, -steel_t]) mirror([0, 0, 1]) magnet_pocket("S");
+module panel_magnet_pocket(p, n) translate(p) orient(n) translate([0, 0, -steel_t]) mirror([0, 0, 1]) magnet_pocket();   // S side out
 // a magnet pocket in a flange face at 2D point q (on the flange's outer face), opening outward along facet k's normal
 module flange_magnet(q, k, x, s) {
     n = fnrm(k);
-    translate(p3(q, x, s)) orient([0, s * n[0], n[1]]) magnet_pocket("S");   // N side out (see README); no dimple, the rule is per part type
+    translate(p3(q, x, s)) orient([0, s * n[0], n[1]]) magnet_pocket();   // N side out (see README)
 }
 
 // ---------------------------------------------------------------- formers
@@ -109,14 +108,15 @@ module former_half(which, s) {   // which: "front" | "rear"; s: +1 left / −1 r
             }
             // foot down inside the lip to the floor (trimmed to the lip's inner face: at the
             // rear the tail chamfer pulls the lip inward)
-            intersection() { polytope(shell_planes(), skin + fit + lip_w + fit, keep = [0]); hull() {
-                translate([x0, f[1] - 4, floor_top]) cube([former_t, 8, 1]);
-                translate([x0, f[1] - 4 - s * 2, floor_top + lip_h + 4]) cube([former_t, 8, 1]);   // leans inward, away from the lip
+            // (full seat length in X, so it stands on the bed in the print orientation)
+            intersection() { shell_inset(skin + fit + lip_w + hook_reach + fit); hull() {   // clear of the lower panels' hook tongues
+                translate([seat_x0, f[1] - 4, floor_top]) cube([seat_w, 8, 1]);
+                translate([seat_x0, f[1] - 4 - s * 2, floor_top + lip_h + 4]) cube([seat_w, 8, 1]);   // leans inward, away from the lip
             } }
             for (b = cap_screw_pts(which)) if (sign(b[0][1]) == s) former_cap_tab(b, which);
             for (j = longeron_joints(which)) if (sign(j[1]) == s) former_joint_pad(j);
             if (which == "front") for (p = top_screws("front")) if (sign(p[1]) == s)
-                translate([p[0] - 6, p[1] - 4, sh_top_z - skin - fit - 10]) cube([8, 8, 10]);   // top-plate screw boss (stops at the former face)
+                translate([seat_x0, p[1] - 4, sh_top_z - skin - fit - 10]) cube([p[0] + 2 - seat_x0, 8, 10]);   // top-plate screw boss, down to the seat end (stands on the bed when printed)
         }
         translate([-RR, s > 0 ? -2 * RR : 0, -RR]) cube(2 * RR);   // only this half (front halves meet at Y = 0)
         // TPU seat groove round the L seat
@@ -154,8 +154,11 @@ module flange_root(j, k, t) {
 }
 // keep a strip's 2D shape on the inner side of its own outer plane (facet k)
 module inside_of(k) intersection() { children(); polygon(fquad(k, 0, 60, -40, -40)); }
+// closing (grow then shrink) fills the thin V notches left where a flange root meets the
+// strip's inner face: they were slits along the whole part and did nothing
+module close2d(r = 0.8) offset(r = -r) offset(r = r) children();
 module longeron2d() {
-    inside_of(1) {
+    inside_of(1) close2d() {
         polygon(fquad(1, 0, skin, mitre_gap / 2, mitre_gap / 2));
         flange_root(1, 0, fdir(1));     // lower flange behind the lower panel
         flange_root(2, 2, -fdir(1));    // upper flange behind the upper panel
@@ -187,8 +190,10 @@ module longeron(s) {
             flange_magnet(_fl_face(0, 1, flange_l / 2), 0, x, s);
             flange_magnet(_fl_face(2, 2, flange_l / 2), 2, x, s);
         }
+        // M3 × 20 pilot: from the far end of the boss to the former face
         for (w = ["front", "rear"], j = longeron_joints(w)) if (sign(j[1]) == s)
-            translate(j) rotate([0, 90, 0]) cylinder(d = m3_tap, h = 30, center = true);
+            let(xa = w == "front" ? flange_x[1] - 10 : flange_x[0], xb = w == "front" ? prism_x[1] : prism_x[0])
+                translate([min(xa, xb) - 1, j[1], j[2]]) rotate([0, 90, 0]) cylinder(d = m3_tap, h = abs(xb - xa) + 12);
         mast_opening();
     }
 }
@@ -199,7 +204,7 @@ function top_screws(which) =
     which == "front" ? [for (s = [-1, 1]) [prism_x[1] - former_t / 2, s * 25, sh_top_z - skin - 6]]
   : [for (s = [-1, 1]) [top_x[0] + 4, s * 25, sh_top_z - skin - 6]];
 module top_plate2d() {
-    for (s = [-1, 1]) mirror([s > 0 ? 0 : 1, 0]) inside_of(3) {
+    for (s = [-1, 1]) mirror([s > 0 ? 0 : 1, 0]) inside_of(3) close2d() {
         polygon(fquad(3, 0, skin, mitre_gap / 2, 0));
         flange_root(3, 2, fdir(3));     // side flange behind the upper panel's top edge
     }
@@ -248,14 +253,7 @@ module flat_panel(kind, s) {   // kind: "lower" | "upper"
         // the TX2 rear-left tower region etc. never reach the skin; only cut-outs here
         if (kind == "lower") speaker_grille(s);
         if (kind == "upper") { shoulder_vents(s); mast_opening(); }
-        // keep clear of the floor lip
-        intersection() {
-            difference() {
-                polytope(shell_planes(), skin, keep = [0]);
-                polytope(shell_planes(), skin + fit + lip_w + fit, keep = [0]);
-            }
-            translate([-RR, -RR, floor_top - 1]) cube([2 * RR, 2 * RR, lip_h + 1]);
-        }
+        lip_clearance();
         // steel-disc locating rings on the inner face
         for (p = panel_steel_pts(kind)) let(n = fnrm(p[2]), q = p3(p[1], p[0], s), m = [0, s * n[0], n[1]]) {
             if (panel_magnets) panel_magnet_pocket(q, m); else steel_disc_mark(q, m);
@@ -266,22 +264,46 @@ module flat_panel(kind, s) {   // kind: "lower" | "upper"
 // ---------------------------------------------------------------- cap screws (nose / tail → formers)
 // Countersunk M3 from outside through the cap skin into a tab of the former that
 // reaches 8 mm under the cap. [point on the outer skin, outward normal]
+// The nose and tail facets cut into the prism right next to the seams, so the points
+// are searched on the real outer surface: for each side and level (lower / upper
+// facet heights), the spot 4–7 mm past the seam where the countersink rim sits
+// furthest inside a single facet.
+cap_rim_r = 3.5;   // countersink rim radius + margin
+function _surf_y(P, x, z, s) =   // outer surface Y on side s at (x, z)
+    s * min([for (p = P) if (s * p[0][1] > 1e-6) (p[1] - p[0][0] * x - p[0][2] * z) / (s * p[0][1])]);
+function _active(P, q) = let(m = [for (p = P) abs(p[1] - p[0] * q)]) search(min(m), m)[0];
+function _face_margin(P, q, i) = min([for (j = [0 : len(P) - 1]) if (j != i) P[j][1] - P[j][0] * q]);
+function _cap_candidates(which, s, zs) =
+    let(P = shell_planes(), x0 = which == "front" ? prism_x[1] : prism_x[0], dx = which == "front" ? 1 : -1)
+    [for (o = [4 : 0.5 : 7], z = zs)
+        let(x = x0 + dx * o, q = [x, _surf_y(P, x, z, s), z], i = _active(P, q), m = _face_margin(P, q, i))
+        if (m >= cap_rim_r) [m, q, P[i][0]]];
+function _best(c) = let(m = [for (e = c) e[0]], k = search(max(m), m)[0]) [c[k][1], c[k][2]];
 function cap_screw_pts(which) =
-    let(x = which == "front" ? prism_x[1] + 4 : prism_x[0] - 4)
-    [for (s = [-1, 1], k = [0, 2]) let(q = (iv(k, 0) + iv(k + 1, 0)) / 2, n = fnrm(k))
-        [[x, s * q[0], q[1]], [0, s * n[0], n[1]]]];
+    [for (s = [-1, 1], zs = [[for (z = [30 : 2 : 80]) z], [for (z = [96 : 2 : 136]) z]])
+        _best(_cap_candidates(which, s, zs))];
 module former_cap_tab(b, which) {
-    xs = which == "front" ? [prism_x[1] - eps, prism_x[1] + 8] : [prism_x[0] - 8, prism_x[0] + eps];
+    xs = which == "front" ? [prism_x[1] - eps, prism_x[1] + 10] : [prism_x[0] - 10, prism_x[0] + eps];
     intersection() {
         difference() {
-            polytope(shell_planes(), skin + fit, keep = [0]);
-            polytope(shell_planes(), skin + fit + 6, keep = [0]);
+            shell_inset(skin + fit);
+            shell_inset(skin + fit + 6);
         }
         translate([xs[0], b[0][1] - 7, b[0][2] - 7]) cube([xs[1] - xs[0], 14, 14]);
     }
 }
-module cap_tabs_clearance(which) {   // the cap's own ribs/bosses keep clear of the tabs
+module cap_tabs_keepout(which) {   // the former tabs grown by the fit gap
     for (b = cap_screw_pts(which)) minkowski() { former_cap_tab(b, which); cube(2 * fit, center = true); }
+}
+module cap_tabs_clearance(which) stair_up(cap_print_up(which)) cap_tabs_keepout(which);   // the cap's own ribs keep clear of the tabs
+// "up" while a cap prints: the nose caps print upside down, the tail caps upright
+function cap_print_up(which) = which == "front" ? [0, 0, -1] : [0, 0, 1];
+// Grow a cutter upward (print direction `up`) in a 45° staircase, removing only what
+// is deeper than the skin by more than its height: a rib stub left above the cut
+// then leans on the skin instead of starting in mid-air.
+module stair_up(up, n = rib_depth + 1) {
+    children();
+    for (i = [1 : n]) intersection() { translate(up * i) children(); shell_inset(skin + i); }
 }
 module cap_screw_hole(b, d) translate(b[0] + b[1]) orient(-b[1]) cylinder(d = d, h = 15);
 module cap_screw_countersink(b) {
@@ -301,5 +323,35 @@ module tpu_strips() {
     for (i = [0 : len(L) - 1]) translate([0, i * (tpu_bead[0] + 4), 0]) cube([min(L[i], bed_use[0] - 4), tpu_bead[0], tpu_bead[1]]);
 }
 
-// counts for the README / BOM
-function frame_magnet_count() = 2 * (len(long_mag_x) * 2 + len(top_mag_x));
+// ---------------------------------------------------------------- print orientations
+module above_bed() intersection() { children(); translate([-500, -500, 0]) cube(1000); }
+// formers: the seat ring's free edge on the bed, the band on top
+module former_print(which, s) {
+    if (which == "front") translate([0, 0, -(prism_x[1] - seat_w)]) rotate([0, -90, 0]) former_half("front", s);
+    else translate([0, 0, prism_x[0] + seat_w]) rotate([0, 90, 0]) former_half("rear", s);
+}
+// flat panels: outer face of profile facet k on the bed
+module on_face(k, s) {
+    n = fnrm(k);
+    phi = atan2(n[1], s * n[0]);              // the facet normal's angle in the YZ plane
+    c = n * _seg(k)[0];                       // outer face: n·(u, v) = c
+    translate([0, 0, c]) rotate([-90 - phi, 0, 0]) children();
+}
+module flat_panel_print(kind, s) on_face(kind == "lower" ? 0 : 2, s) flat_panel(kind, s);
+// Longerons stand on edge: the cross-section turns by long_tilt so the strip is near
+// vertical and both flanges are steeper than 45°. long_tilt centres the facets'
+// directions in the 45°..135° band: the lower flange, strip and upper flange run at
+// about 86°, 121° and 149° as installed, so turning by −27.3° gives ≈59°, 94°, 122°.
+// The lowest 0.6 mm of the lower flange's tip is trimmed flat as the bed contact.
+long_tilt = 27.3;
+function _rz(p, a) = p[0] * sin(a) + p[1] * cos(a);   // Z of a 2D (u, v) point after rotating by a
+module longeron_print(s) {
+    a = -long_tilt;
+    pts = concat(flange2d(0, 1, d_flange, d_flange + flange_t, flange_l), flange2d(2, 2, d_flange, d_flange + flange_t, flange_l), fquad(1, 0, skin, 0, 0));
+    above_bed() translate([0, 0, -min([for (p = pts) _rz(p, a)]) - 0.6]) rotate([s * a, 0, 0]) longeron(s);
+}
+// top plate: standing on a side flange's edge, plate vertical, flanges at ≈59° / 121°
+module top_plate_print() {
+    umax = max([for (q = flange2d(2, 3, d_flange, d_flange + flange_t, flange_l)) q[0]]);
+    above_bed() translate([0, 0, umax - 0.6]) rotate([-90, 0, 0]) top_plate();
+}

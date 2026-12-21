@@ -26,7 +26,6 @@ tx2_ant_b = [133, 147];                      // RP-SMA bracket centres (X), at t
 tx2_cx = -3;                                 // deck X of the board centre
 tx2_cy = -4;                                 // deck Y of the board centre (biased right: plugs on the left need room)
 function tx2_to_deck(p) = [p[0] - tx2_board / 2 + tx2_cx, p[1] - tx2_board / 2 + tx2_cy];
-tx2_pcb_z = mezz_top + tx2_standoff;         // PCB underside
 tx2_top_z = tx2_pcb_z + pcb_t;
 tx2_holes = [for (h = tx2_holes_b) tx2_to_deck(h)];
 tx2_lens = concat(tx2_to_deck(tx2_cam_b), [tx2_top_z + tx2_lens_h]);

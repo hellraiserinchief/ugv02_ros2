@@ -1,4 +1,4 @@
-// F-117 style faceted body, built as an intersection of half-spaces.
+// Faceted body, built as an intersection of half-spaces.
 //
 // A convex polytope is the intersection of planes. Shrinking every plane inward
 // by the same distance gives an exact uniform-thickness skin, which hull() can't
@@ -34,12 +34,11 @@ module polytope(planes, inset = 0, keep = []) {
 
 // --------------------------------------------------------------------------
 // UGV02 shell facet set (deck frame), built from params.scad
-function mirror_y(p) = [p[0], -p[1], p[2]];
-
-function shell_planes() = body_planes(shell_body());   // lib/styles.scad, body from params.scad
+function shell_planes() = body_planes(shell_body());   // lib/body.scad, body from params.scad
 
 module shell_outer() { polytope(shell_planes(), 0); }
-module shell_inner() { polytope(shell_planes(), skin, keep = [0]); }
+module shell_inner() { shell_inset(skin); }
+module shell_inset(d) { polytope(shell_planes(), d, keep = [0]); }   // the body shrunk by d, open at the bottom
 module shell_skin()  { difference() { shell_outer(); shell_inner(); } }
 
 // 2D section of the polytope at height z (exact, no projection()), grown by `grow`.

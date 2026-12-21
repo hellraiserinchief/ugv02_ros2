@@ -1,8 +1,8 @@
-// UGV02 F-117-style shell, top-level file.
+// UGV02 shell, top-level file.
 //
 //   openscad ugv02_shell.scad                              assembled view
 //   openscad -D explode=1 ugv02_shell.scad                 exploded view
-//   openscad -D 'part="panel_left"' -o x.stl ugv02_shell.scad   one part, print-oriented
+//   openscad -D 'part="panel_lower_l"' -o x.stl ugv02_shell.scad   one part, print-oriented
 //
 // Parts: see PARTS below. render.sh exports every STL and the PNG views.
 
@@ -11,8 +11,8 @@ include <common.scad>   // shared include list: keep it in one place
 part = "assembly";        // or one of PARTS
 show_vitamins = true;
 show_shell = true;
-show_scan = true;
-show_cables = true;       // coloured cable runs (see vitamins/cables.scad)         // translucent disc at the lidar scan plane
+show_scan = true;         // translucent disc at the lidar scan plane
+show_cables = true;       // coloured cable runs (see vitamins/cables.scad)
 check = false;            // true: show only vitamin ∩ (structure ∪ panels) collisions
 check_parts = false;      // true: show only structure ∩ panels (printed parts fighting each other)
 
@@ -40,7 +40,7 @@ function ex(v) = v * explode;
 module structure_parts() {
     color(C_FRAME) {
         for (s = [-1, 1], pc = ["r", "f"]) translate(ex([pc == "f" ? 25 : -25, s * 40, 0])) render(convexity = 6) floor_piece(s, pc);
-        for (s = [-1, 1]) translate(ex([0, s * 40, -12])) translate([0, s > 0 ? 0 : 0, 0]) render(convexity = 6) xsplice_strap(s);
+        for (s = [-1, 1]) translate(ex([0, s * 40, -12])) render(convexity = 6) xsplice_strap(s);
         translate(ex([70, 0, 0])) render(convexity = 6) front_frame();
         translate(ex([0, 0, -12])) render(convexity = 6) splice_strap();
         translate(ex([-80, 0, 30])) render(convexity = 6) rear_tower();
@@ -113,13 +113,6 @@ module vitamins() {
 }
 
 // ---------------------------------------------------------------- print orientation
-// lay a part on the outer face of profile facet k (side s): that face goes onto the bed
-module on_face(k, s) {
-    n = fnrm(k);
-    phi = atan2(n[1], s * n[0]);              // the facet normal's angle in the YZ plane
-    c = n * _seg(k)[0];                       // outer face: n·(u, v) = c
-    translate([0, 0, c]) rotate([-90 - phi, 0, 0]) children();
-}
 module print_part(p) {
     if (p == "floor_left_r")  translate([0, 0, -floor_z0]) floor_piece(1, "r");
     if (p == "floor_left_f")  translate([0, 0, -floor_z0]) floor_piece(1, "f");
@@ -133,39 +126,25 @@ module print_part(p) {
     if (p == "battery_hoop") rotate([0, 90, 0]) translate([-hoop_w / 2, 0, 0]) battery_hoop();   // lies on its side
     if (p == "speaker_pod_left")  translate([0, 0, -floor_top]) speaker_pod(1);    // as installed: foot on the bed
     if (p == "speaker_pod_right") translate([0, 0, -floor_top]) speaker_pod(-1);
-    // speaker cups print flange-down: undo at_speaker, then flip so the flange is on the bed
+    // speaker cups: undo at_speaker, closed end on the bed
     if (p == "speaker_cup") translate([0, 0, 3 + (spk_depth - 1) + spk_cup_wall]) speaker_cup_local();   // x2, closed end on the bed
     if (p == "respeaker_mount") respeaker_mount_print();   // top face on the bed
     if (p == "respeaker_cover") translate([0, 0, rs_cover_h]) rotate([180, 0, 0]) respeaker_cover_local();   // top on the bed
     if (p == "fan_bracket") translate([0, 0, -(fan_c[0] + 5)]) rotate([0, -90, 0]) fan_bracket();   // fan plate flat on the bed
     if (p == "lidar_well") translate([0, 0, -well_floor[0]]) lidar_well();
     if (p == "kinect_bracket") translate([0, 0, kinect_c[2]]) rotate([180, 0, 0]) kinect_bracket();   // upside down: shelf on the bed
-    // side front halves sit on their flat canopy-seam edge
-    // side panels lie on their large outer lower facet: most bed contact, short bridges only
-    side_bed_z = cos(spk_ang) * sh_base_w - sin(spk_ang) * sh_base_z;
-    for (n = ["left_r", "left_f"])
-        if (p == str("panel_", n)) translate([0, 0, side_bed_z]) rotate([-(90 - spk_ang), 0, 0]) panel(n, false);
-    for (n = ["right_r", "right_f"])
-        if (p == str("panel_", n)) translate([0, 0, side_bed_z]) rotate([90 - spk_ang, 0, 0]) panel(n, false);
-    // front halves upside down, top on the bed (the ReSpeaker mount is a separate part now)
+    // nose caps upside down, top on the bed
     for (k = [false, true]) {
         if (p == str("panel_front_l", k ? "_kinect" : "")) translate([0, 0, sh_top_z]) rotate([180, 0, 0]) panel("front_l", k);
         if (p == str("panel_front_r", k ? "_kinect" : "")) translate([0, 0, sh_top_z]) rotate([180, 0, 0]) panel("front_r", k);
     }
 
     // ---- frame + flat panels (parts/frame.scad)
-    if (p == "former_front_l") translate([0, 0, -(prism_x[1] - seat_w)]) rotate([0, -90, 0]) former_half("front", 1);   // seat ring on the bed
-    if (p == "former_front_r") translate([0, 0, -(prism_x[1] - seat_w)]) rotate([0, -90, 0]) former_half("front", -1);
-    if (p == "former_rear_l") translate([0, 0, -(-prism_x[0] - seat_w)]) rotate([0, 90, 0]) former_half("rear", 1);
-    if (p == "former_rear_r") translate([0, 0, -(-prism_x[0] - seat_w)]) rotate([0, 90, 0]) former_half("rear", -1);
-    if (p == "longeron_l") on_face(1, 1) longeron(1);         // outer face down
-    if (p == "longeron_r") on_face(1, -1) longeron(-1);
-    if (p == "panel_lower_l") on_face(0, 1) flat_panel("lower", 1);
-    if (p == "panel_lower_r") on_face(0, -1) flat_panel("lower", -1);
-    if (p == "panel_upper_l") on_face(2, 1) flat_panel("upper", 1);
-    if (p == "panel_upper_r") on_face(2, -1) flat_panel("upper", -1);
-    if (p == "top_plate") translate([0, 0, sh_top_z]) rotate([180, 0, 0]) top_plate();   // outer face down
-    if (p == "tpu_strips") tpu_strips();                                              // print in TPU
+    for (w = ["front", "rear"], s = [-1, 1]) if (p == str("former_", w, s > 0 ? "_l" : "_r")) former_print(w, s);
+    for (s = [-1, 1]) if (p == str("longeron", s > 0 ? "_l" : "_r")) longeron_print(s);
+    for (k = ["lower", "upper"], s = [-1, 1]) if (p == str("panel_", k, s > 0 ? "_l" : "_r")) flat_panel_print(k, s);
+    if (p == "top_plate") top_plate_print();
+    if (p == "tpu_strips") tpu_strips();   // print in TPU
     for (n = ["rear_l", "rear_r"])   // upright: the rake is only 16° off vertical
         if (p == str("panel_", n)) translate([0, 0, -sh_base_z]) panel(n);
 }

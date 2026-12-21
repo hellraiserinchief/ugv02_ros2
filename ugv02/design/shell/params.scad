@@ -14,20 +14,16 @@ bed_margin = 10;           // keep every part 1 cm inside the bed on all sides
 bed_use = [bed[0] - 2 * bed_margin, bed[1] - 2 * bed_margin, bed[2] - bed_margin];   // 175 × 155 × 165
 fit = 0.25;            // PETG sliding clearance
 wall = 2.4;            // 3 perimeters at 0.4
-skin = 2.4;            // shell thickness: flat panels and caps (2.4 mm = 3 perimeters + infill-free)            // shell panel thickness (in-plane)
+skin = 2.4;            // shell thickness: flat panels and caps (2.4 mm = 3 perimeters, no infill)
 
 // ---------------------------------------------------------------- magnets
-mag_d = 10;  mag_h = 2;
 mag_pocket_d = 10.25;  // CA-glued
 mag_pocket_h = 2.2;
-mag_boss_d = 15;
 
 // ---------------------------------------------------------------- fasteners
 m3_clear = 3.4;   m3_tap = 2.8;   m3_nut_af = 5.5 + 0.3;  m3_nut_h = 2.4 + 0.2;
-m3_head_d = 5.8;  m3_head_h = 3.1;
+m3_head_d = 5.8;  m3_cbore_d = m3_head_d + 0.6;   // counterbore for a socket head
 m25_clear = 2.9;  m25_nut_af = 5.0 + 0.3; m25_nut_h = 2.0 + 0.2;
-m2_clear = 2.4;
-pin_d = 3.0;      // alignment pins: printed pegs Ø3, sockets Ø3+fit
 
 // ---------------------------------------------------------------- UGV02 deck (DXF)
 deck_len = 243.2;          // top plate incl. end caps (X)
@@ -55,16 +51,11 @@ rail_w = 20;  rail_h = 10;  rail_len = 144;   // X −72..72
 rail_slot = 6.2;
 rail_top = rail_h;     // z of rail top (rails sit on the deck plate plane)
 
-// Wheel/track envelope (keep shell clear)
-track_halfwidth = 115.2;
-overall_len = 252.45;
-
 // ---------------------------------------------------------------- stack heights
 floor_z0 = rail_top;       // floor halves rest on the rail tops (z 10)
 floor_t  = 4;
 floor_top = floor_z0 + floor_t;   // 14
-mezz_top = 64;             // top of TX2 support towers (PCB at z 72)
-tx2_standoff = 8;          // printed boss between tower top and PCB underside
+tx2_pcb_z = 72;            // TX2 carrier PCB underside: the printed towers run straight up to it
 pcb_t = 1.6;
 lip_h = 6;  lip_w = 3.5;   // lip on the floor perimeter; panel skins sit outside it
 hook_w = 22;  hook_h = 3.2; hook_reach = 2.5;   // panel bottom tongues through windows in the lip (tilt-in hooks)
@@ -75,7 +66,7 @@ with_kinect = false;       // true: front panel gets the Kinect chin slot (print
 // ---------------------------------------------------------------- shell outline
 // Chosen style (rev 2): the "current" box body with the "flare" nose and a
 // large flat nose face, lowered 20 mm. The body is built by body_planes() in
-// lib/styles.scad from the profile below; shell_planes() wraps it.
+// lib/body.scad from the profile below; shell_planes() wraps it.
 // Profile half-widths must shrink faster as z rises (convex).
 sh_base_z   = floor_top;
 sh_base_w   = 96;          // half-width at the bottom edge (lower facet tucks in)
@@ -110,7 +101,6 @@ function shell_body() = [
 seam_front_x = 68;
 seam_rear_x = -100;
 rib_t = 3;  rib_depth = 6; // seam ribs inside the skin
-seam_boss_d = 16;  seam_boss_t = 4;
 
 // ---------------------------------------------------------------- explode
 explode = 0;               // 0 assembled, 1 fully exploded (override from CLI: -D explode=1)

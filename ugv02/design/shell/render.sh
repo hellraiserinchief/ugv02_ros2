@@ -2,7 +2,7 @@
 # Export every printable part (print-oriented STL), check bed fit, render PNG views.
 #   ./render.sh            all parts + views
 #   ./render.sh views      views only
-#   ./render.sh panel_left one part
+#   ./render.sh panel_lower_l   one part
 set -euo pipefail
 cd "$(dirname "$0")"
 OPENSCAD=${OPENSCAD:-openscad}
@@ -24,15 +24,6 @@ views() {
   "$OPENSCAD" -o renders/assembled_iso_hex.png --imgsize=1600,1000 --colorscheme=Tomorrow --autocenter --viewall --camera=0,0,0,62,0,35,0 -D show_scan=false -D hex_lighten=true ugv02_shell.scad
 }
 
-options() {   # shell shape options: pictures only, no collision checks
-  mkdir -p renders/options
-  local c=(--imgsize=1400,900 --colorscheme=Tomorrow --autocenter --viewall)
-  for s in ${STYLES:-current skirt wedge apc flare}; do
-    "$OPENSCAD" -o "renders/options/${s}_iso.png"   "${c[@]}" --camera=0,0,0,62,0,35,0 -D "style=\"$s\"" options.scad
-    "$OPENSCAD" -o "renders/options/${s}_side.png"  "${c[@]}" --camera=0,0,0,90,0,0,0 --projection=o -D "style=\"$s\"" options.scad
-    "$OPENSCAD" -o "renders/options/${s}_front.png" "${c[@]}" --camera=0,0,0,90,0,90,0 --projection=o -D "style=\"$s\"" options.scad
-  done
-}
 
 templates() {   # 1:1 paper templates (DXF + SVG) of key slices, see templates.scad
   mkdir -p templates
@@ -53,7 +44,6 @@ part() {
 
 case "${1:-all}" in
   views) views ;;
-  options) options ;;
   templates) templates ;;
   all)   rm -f stl/*.stl   # no stale parts left behind from removed designs
          for p in $PARTS; do part "$p"; done

@@ -1,6 +1,6 @@
-// The four magnetic shell panels: front (nose + canopy), left, right, rear.
-// Each one is shell skin ∩ region, plus seam ribs, base tabs, magnet pockets and
-// its own cut-outs. Modelled in deck coordinates as assembled.
+// The nose and tail caps (two halves each, screwed to the formers of
+// parts/frame.scad) and their cut-outs, plus the ReSpeaker mount. Each cap is
+// shell skin ∩ region, plus seam ribs. Modelled in deck coordinates as assembled.
 
 // ReSpeaker on a faceted pod on the nose, tilted 45° (facing forward-up), left of
 // centre to stay clear of the TX2 camera's view. Its USB / 3.5 mm edge faces
@@ -15,22 +15,28 @@ cam_hfov = 56;  cam_vfov = 36;        // camera window cone (deg); widen if the 
 well_hole = [[well_x[0] - 1.5, well_x[1] + 1.5], [-well_y - 1.5, well_y + 1.5]];
 
 // ---------------------------------------------------------------- cut-outs
-module camera_window() {   // FOV pyramid from the lens forward, clipped at the PCB plane (the board blocks below it)
+// FOV pyramid from the lens forward, clipped just above the PCB plane (the board blocks
+// below it). The clip rises 50° outward through the skin, so its edge isn't a flat ceiling
+// when the nose cap prints upside down, and it stays clear of the Kinect chin slot below.
+cam_clip_x = ray_to_margin(tx2_lens, [1, 0, 0], 0)[0];   // where the lens axis meets the outer skin
+module camera_window() {
     L = 160; h = L * tan(cam_hfov / 2); v = L * tan(cam_vfov / 2);
     intersection() {
-    translate([-RR, -RR, tx2_top_z + 10]) cube(2 * RR);
+    translate([cam_clip_x, 0, tx2_top_z + 10]) rotate([0, 50, 0]) translate([-RR, -RR, 0]) cube(2 * RR);
     translate(tx2_lens) polyhedron(
         points = [[0, 0, 0], [L, -h, -v], [L, h, -v], [L, h, v], [L, -h, v]],
         faces = [[0, 2, 1], [0, 3, 2], [0, 4, 3], [0, 1, 4], [1, 2, 3, 4]]);
     }
 }
 // Everything behind the camera opening, out to rib depth: the window cone narrows
-// toward the lens, so on its own it leaves seam ribs hanging inside the hole.
+// toward the lens, so on its own it leaves seam ribs hanging inside the hole. The
+// tunnel rises 45° as it goes in, so its floor is no flat ceiling on the upside-down cap.
 module camera_tunnel() {
-    hull() for (d = [0, skin + rib_depth + 3]) translate([-d, 0, 0]) intersection() { camera_window(); shell_skin(); }
+    hull() for (d = [0, skin + rib_depth + 3]) translate([-d, 0, d]) intersection() { camera_window(); shell_skin(); }
 }
 module fan_grille() {
-    for (dz = [-15 : 6 : 15]) translate([fan_c[0] + 8, fan_c[1] - 17, fan_c[2] + dz - 1.6]) cube([60, 34, 3.2]);
+    // vertical slots: the bars between them follow the skin, so nothing hangs when the cap prints upside down
+    for (dy = [-15 : 6 : 15]) translate([fan_c[0] + 8, fan_c[1] + dy - 1.6, fan_c[2] - 11]) cube([60, 3.2, 28]);   // starts above the Kinect slot (z 78), so the skin between keeps a side root
 }
 // ---------------------------------------------------------------- ReSpeaker mount
 // A separate printed part: the faceted pod minus the shell, so its underside sits
@@ -145,8 +151,14 @@ module estop_opening() {
     // skin between them and the centre seam: clear that strip too
     translate([sh_tail_x - 20, estop_c[1], bulk_z[1] - 1]) cube([estop_c[0] - 0.5 - (sh_tail_x - 20), -estop_c[1] + 1, estop_c[2] - 46 / 2 - bulk_z[1] + 8]);
 }
-module bulkhead_window() {
-    translate([sh_tail_x - 5, -bulk_y - fit, -1]) cube([20, 2 * (bulk_y + fit), bulk_z[1] + fit + 1]);
+module bulkhead_window() {   // its top edge rises 50° inward from the outer skin: no flat ceiling on the upright tail cap
+    zt = bulk_z[1] + fit;
+    xo = ray_to_margin([0, 0, zt], [-1, 0, 0], 0)[0];   // outer skin at the window's top edge
+    translate([sh_tail_x - 5, -bulk_y - fit, -1]) cube([20, 2 * (bulk_y + fit), zt + 1]);
+    hull() {
+        translate([xo - 1, -bulk_y - fit, -1]) cube([1, 2 * (bulk_y + fit), zt + 1]);
+        translate([xo + skin + 0.8, -bulk_y - fit, -1]) cube([eps, 2 * (bulk_y + fit), zt + 1 + (skin + 1.8) * tan(50)]);   // stays within the skin: the centre rib keeps its root
+    }
 }
 module mast_opening() {   // the sunken lidar well passes through the plateau here
     translate([well_hole[0][0], well_hole[1][0], well_floor[0] - 1])
@@ -160,13 +172,12 @@ module kinect_slot() {    // the Kinect bar passes through the nose as a chin
 }
 
 // ---------------------------------------------------------------- panel
-function panel_base(name) = name[0] == "f" ? "front" : name[0] == "l" ? "left"
-    : (name[0] == "r" && name[1] == "i") ? "right" : "rear";
+function panel_base(name) = name[0] == "f" ? "front" : "rear";
 
 // ---------------------------------------------------------------- hex lightening (panels)
 // For each facet, a hex prism grid runs along the axis that facet mostly faces (X, Y or Z),
 // clipped to that facet's skin slab and kept `hex_border` away from its edges, the
-// panel's seams and every feature.
+// cap's seams and every feature.
 function _dom(n) = abs(n[0]) >= abs(n[1]) && abs(n[0]) >= abs(n[2]) ? 0 : abs(n[1]) >= abs(n[2]) ? 1 : 2;
 module _hex_prisms(axis) {
     if (axis == 2) linear_extrude(400, center = true) hex_grid_2d(-200, 200, -150, 150);
@@ -184,7 +195,6 @@ module _facet_zone(i) {
 }
 module hex_keepouts(name) {
     base = panel_base(name);
-    for (s = seams, p = s[3]) if (seam_role(s, p, name) != 0) translate(p) sphere(r = seam_boss_d / 2 + 6);
     rs_frame() translate([0, 0, -50]) cylinder(r = rs_pod_r + 10, h = 80);
     for (s = [-1, 1]) at_speaker(s) translate([0, 0, -20]) cylinder(d = 64, h = 60);
     translate([tx2_lens[0], -90, tx2_top_z]) cube([120, 120, 80]);                   // camera window
@@ -193,7 +203,7 @@ module hex_keepouts(name) {
     translate([well_hole[0][0] - hex_border, well_hole[1][0] - hex_border, well_floor[0] - 10])
         cube([well_hole[0][1] - well_hole[0][0] + 2 * hex_border, well_hole[1][1] - well_hole[1][0] + 2 * hex_border, 80]);
     translate([sh_tail_x - 10, -bulk_y - 8, -1]) cube([30, 2 * bulk_y + 16, bulk_z[1] + 8]);
-    if (with_kinect || base == "front") translate([kinect_c[0] - kinect_dims[0] / 2 - 10, -RR / 2, kinect_c[2] - 10]) cube([RR, RR, kinect_dims[2] + 20]);
+    if (base == "front") translate([kinect_c[0] - kinect_dims[0] / 2 - 10, -RR / 2, kinect_c[2] - 10]) cube([RR, RR, kinect_dims[2] + 20]);
     translate([-RR, -RR, -RR]) cube([2 * RR, 2 * RR, RR + floor_top + lip_h + hex_border]);   // bottom edge / hooks
 }
 module panel_hex_cuts(name) {
@@ -209,30 +219,22 @@ module panel_hex_cuts(name) {
 
 module panel(name, kinect = with_kinect) {   // the nose and tail caps
     base = panel_base(name);
-    which = base == "front" ? "front" : "rear";
-    hook_tongues(hooks_for(name));
+    which = base;
+    up = cap_print_up(which);
     difference() {
         union() {
             intersection() { shell_skin(); region(name); }
-            // ribs above the lip, clear of the former tabs the cap screws into
+            // ribs above the lip, clear of the former tabs the cap screws into. Every cut
+            // into a rib is stepped 45° upward (in print), so no rib stub starts in mid-air.
             difference() {
-                intersection() {
-                    seam_features(name);
-                    translate([-RR, -RR, floor_top + lip_h + 0.5]) cube(2 * RR);
-                }
+                seam_features(name);
+                stair_up(up) translate([-RR, -RR, floor_top + lip_h + 0.5 - 2 * RR]) cube(2 * RR);
                 cap_tabs_clearance(which);
                 if (which == "front")   // the fan bracket's plate sits right behind the seam
-                    translate([fan_c[0] + 3, fan_c[1] - 24, tx2_top_z]) cube([8, 48, fan_c[2] + 24 - tx2_top_z]);
+                    stair_up(up) translate([fan_c[0] + 3, fan_c[1] - 24, tx2_top_z]) cube([8, 48, fan_c[2] + 24 - tx2_top_z]);
             }
         }
-        // keep everything clear of the floor lip
-        intersection() {
-            difference() {
-                polytope(shell_planes(), skin, keep = [0]);
-                polytope(shell_planes(), skin + fit + lip_w + fit, keep = [0]);
-            }
-            translate([-RR, -RR, floor_top - 1]) cube([2 * RR, 2 * RR, lip_h + 1]);
-        }
+        lip_clearance();
         for (b = cap_screw_pts(which)) if (sign(b[0][1]) == (name[len(name) - 1] == "l" ? 1 : -1)) cap_screw_countersink(b);
         if (base == "front") { camera_window(); camera_tunnel(); fan_grille(); respeaker_panel_cuts(); if (kinect) kinect_slot(); }
         if (base == "rear")  { bulkhead_window(); estop_opening(); if (!hex_lighten) rake_exhaust(); mast_opening(); }

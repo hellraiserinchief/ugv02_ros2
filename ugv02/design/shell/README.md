@@ -8,7 +8,7 @@ This is an OpenSCAD model of everything that sits on the UGV02 deck. It has two 
 All printed parts are PETG. Each fits a 195 × 175 × 175 bed **with a 1 cm margin on every side** (175 × 155 × 165), and `render.sh` enforces that.
 
 Two switches in `params.scad` (or `-D name=value`):
-- `hex_lighten = false` (default): solid parts. Set it to `true` for hex holes through the floor plates and shell panels (`hex_af` 12 mm across flats, `hex_web` 3 mm, `hex_border` 7 mm solid around edges, seams, magnets, hooks, screws and cut-outs). It's off by default because, with 3 mm walls, the extra perimeters around every hole make prints *slower* (see Slicing); it saves only about 5% filament.
+- `hex_lighten = false` (default): solid parts. Set it to `true` for hex holes through the floor plates and the nose/tail caps (`hex_af` 12 mm across flats, `hex_web` 3 mm, `hex_border` 7 mm solid around edges, seams, magnets, hooks, screws and cut-outs). It's off by default because, with 3 mm walls, the extra perimeters around every hole make prints *slower* (see Slicing); it saves only about 5% filament.
 - `with_kinect = false`: the first print has no Kinect. Set it to `true` once the Kinect lite exists, then print `panel_front_l_kinect`, `panel_front_r_kinect` and `kinect_bracket`. Those are the only differences, plus two nut traps in the front frame that are always there.
 
 ![assembled](renders/assembled_iso.png)
@@ -21,7 +21,7 @@ Other views are in `renders/`: `assembled_rear`, `assembled_side`, `assembled_to
 | Path | What it is |
 |---|---|
 | `ugv02_shell.scad` | Top level. `part="assembly"` (default) or a part name; `explode=0..1`; `show_shell`, `show_vitamins`, `show_cables`, `show_scan`; `check` / `check_parts` collision modes |
-| `params.scad` | All shared dimensions: bed, PETG fits, magnets, fasteners, DXF deck features, shell facet outline, seams |
+| `params.scad` | All shared dimensions: bed, PETG fits, magnets, fasteners, DXF deck features, shell facet outline, cap seams |
 | `lib/facets.scad` | The shell body as an intersection of facet half-spaces. Insetting every plane gives an exact uniform skin. `shell_section()` gives exact 2D footprints |
 | `lib/panels.scad` | Cap regions (nose and tail halves) and seam ribs |
 | `parts/frame.scad` | The frame (formers, longerons, top plate) and the flat panels, built from the exact 2D cross-section with mitred edges |
@@ -29,7 +29,7 @@ Other views are in `renders/`: `assembled_rear`, `assembled_side`, `assembled_to
 | `parts/structure.scad` | Bolted parts and the internal layout (battery, hub, SSD, buck, speakers, fan, E-stop, rear I/O) |
 | `parts/panels.scad` | The panels, with the camera window, ReSpeaker pocket, fan grille, speaker grilles, vents, E-stop opening and bulkhead window |
 | `vitamins/` | Bought-in parts at real dimensions (see sources below), including the Kinect placeholder, and the cable runs |
-| `lib/styles.scad`, `options.scad` | Shell shape styles (profile → facet planes) and the option renders |
+| `lib/body.scad` | Builds the shell body's facet planes from the profile in `params.scad` |
 | `frames.yaml` | Sensor poses for the URDF (`laser_frame`, `camera_link`, `kinect_link`, `respeaker_link`, speakers) |
 | `render.sh` | Exports every print-oriented STL to `stl/` (gitignored), checks bed fit, renders `renders/*.png` |
 | `slice.py` | Slices `stl/` into `gcodes/` (gitignored) with SuperSlicer, checking the profiles match |
@@ -48,7 +48,6 @@ openscad -D explode=1 -D show_scan=false ugv02_shell.scad   # exploded
 openscad -D with_kinect=true ugv02_shell.scad               # with the Kinect lite + its bracket
 openscad -D hex_lighten=true ugv02_shell.scad               # hex-lightened look (slow: ~3–4 min per panel)
 openscad -D 'part="panel_lower_l"' ugv02_shell.scad          # one part, as it sits on the bed
-openscad -D 'style="skirt"' options.scad                    # a shell shape option (current | skirt | wedge | apc | flare | flare_* | bevel_box | hex_pod | ridge | tiered | diamond)
 ```
 
 ### OpenSCAD: export
@@ -57,11 +56,10 @@ openscad -D 'style="skirt"' options.scad                    # a shell shape opti
 ./render.sh                  # every STL into stl/, bed check (175 × 155 × 165), PNG views into renders/
 ./render.sh panel_lower_l     # one part + its bed check
 ./render.sh views            # PNG views only
-STYLES="flare skirt" ./render.sh options   # shape-option renders into renders/options/ (git-ignored)
 
 # one part with overrides, without editing params.scad
 openscad -D 'part="panel_lower_l"' -o stl/panel_lower_l.stl ugv02_shell.scad
-openscad -D hex_lighten=true -D hex_af=20 -D hex_web=4 -D 'part="panel_lower_l"' -o stl/panel_lower_l.stl ugv02_shell.scad
+openscad -D hex_lighten=true -D hex_af=20 -D hex_web=4 -D 'part="panel_front_l"' -o stl/panel_front_l.stl ugv02_shell.scad
 openscad -D with_kinect=true -D 'part="panel_front_l_kinect"' -o stl/panel_front_l_kinect.stl ugv02_shell.scad
 python3 -I ../tools/stl_bbox.py 175 155 165 stl/*.stl    # bed check on any STLs
 ```
@@ -109,7 +107,7 @@ python3 -I ../tools/stl_islands.py /tmp/c1.stl                                  
 ./slice.py --list                                   # available printer / filament / print profiles
 ./slice.py --printer 0.4mm-nozzle-UBL --filament PLA-1.75-0.95 --print iTopie-3mm-default-fast
 ./slice.py ... --parts panel_lower_l rear_tower      # only some parts
-./slice.py ... --supports                           # automatic supports (the panels need them)
+./slice.py ... --supports                           # automatic supports (only the nose caps need them)
 ./slice.py ... --kinect                             # include the Kinect variants and bracket
 ```
 
@@ -142,15 +140,7 @@ $SS --export-gcode --load $CFG/printer/0.4mm-nozzle-UBL.ini --load $CFG/filament
 
 The PLA profile has no density, so SuperSlicer reports 0 g. Weight ≈ length (mm) × 2.405 mm² × 1.24 g/cm³ ÷ 1000.
 
-**Estimates for the first print** (no Kinect, every part once per job, quantities applied, **no supports**; the panels need tree supports, so add roughly 10–20% to them):
-
-| Print profile | Solid (`hex_lighten=false`, default) | Hex (`hex_lighten=true`) |
-|---|---|---|
-| `iTopie-3mm-default` | 37 h 00 m, ≈ 710 g | 37 h 31 m, ≈ 672 g |
-| `iTopie-3mm-default-fast` | 28 h 47 m, ≈ 710 g | 30 h 15 m, ≈ 672 g |
-| `iTopie-3mm-default-fast-prototype` | 25 h 17 m, ≈ 542 g | 28 h 02 m, ≈ 541 g |
-
-**Frame design, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **38 h 02 m** (≈ 720 g), `-fast` **30 h 01 m** (≈ 720 g), `-fast-prototype` **26 h 40 m** (≈ 583 g).
+**Frame design, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **38 h 52 m** (≈ 739 g), `-fast` **30 h 28 m** (≈ 739 g), `-fast-prototype` **27 h 55 m** (≈ 610 g).
 
 The shell itself (frame, flat panels and caps) is about 13 h 45 m on `-fast`, against about 14 h 50 m for the previous 8 big panels. The removable side panels take 3 h 47 m in all, vs 7 h 45 m before. Per part on `-fast`:
 
@@ -175,7 +165,7 @@ The nose caps still need supports touching the build plate only, for the undercu
 | Level (z) | What sits there |
 |---|---|
 | 0 | UGV02 deck plate. The 20 × 10 side rails sit at Y ±101.5, X ±72 |
-| 0–10 | **Raceway**: the gap under the floor, used for cables. Pass-holes at the rear (12 × 64), nose-left (14 × 16), left (18 × 14) and right-rear (18 × 16), big enough to feed USB-A, barrel and JST plugs through |
+| 0–10 | **Raceway**: the gap under the floor, used for cables. Pass-holes at the rear (12 × 64), nose-left (14 × 12), left (18 × 14) and right-rear (18 × 16), big enough to feed USB-A, barrel and JST plugs through |
 | 10–14 | **Floor**: four pieces (left/right × rear/front of X −12), bolted to the rail slots with M3 drop-in T-nuts and joined by straps underneath (one along Y = 0, one across each X −12 joint). Hex-lightened when `hex_lighten` is on. **Front frame** under the nose |
 | 10–14 | **Driver-board access hole** in the floor (X 33…70, Y ±30). It sits over the deck cut-out where the ESP32 board's two USB-C ports (ESP32 and LIDAR) face forward. Cables drop into the raceway here; lift the battery (2 hoops, 4 screws) to reach the board |
 | 14–59 | LiFePO4 155 × 75 × 45, lying flat, left of centre (X −85…70, Y −15…60) |
@@ -212,7 +202,7 @@ The antennas sit low so the whips, swivelled up and 15° outboard, stay below th
   - **Magnets: 12 pairs** (24 × Ø10 × 2). One of each pair is glued into a frame flange pocket, the other into a pocket in a 1 mm boss on the panel's inner face (1.2 mm of skin stays behind it, so it doesn't show through). A pair holds about twice as hard as a magnet on a steel disc.
   - **Polarity rule:** every magnet in a **frame** part (longerons, top plate) goes in **N side out**; every magnet in a **panel** goes in **S side out**. Mark one face of the whole stack with a marker first, and check each pair attracts before the glue sets.
   - `panel_magnets = false` (in `parts/frame.scad`) switches the panels to Ø10 × 1 steel discs in printed locating rings instead: 12 magnets, weaker, but no polarity to get wrong.
-- **Nose and tail caps** (`panel_front_l/_r`, `panel_rear_l/_r`): two countersunk M3 each, from outside into tabs of the formers. The nose halves also hook into the front frame's lip, and the tail halves rest on the bulkhead.
+- **Nose and tail caps** (`panel_front_l/_r`, `panel_rear_l/_r`): two countersunk M3 each, from outside into tabs of the formers. The tail halves rest on the bulkhead.
 - **ReSpeaker mount:** a separate part on the nose cap, with 3 M3 from inside.
 
 **Removing panels:** lower and upper panels come off by hand. The top plate and caps need a screwdriver (TX2 work, nose and tail access).
@@ -238,8 +228,8 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | `lidar_well` | 1 | as installed (floor on the bed) | none |
 | `kinect_bracket` | 1 | upside down, shelf on the bed; only with the Kinect | none |
 | `former_front_l/_r`, `former_rear_l/_r` | 1 each | standing on the seat ring (the seat tapers 45° into the band) | none |
-| `longeron_l`, `longeron_r` | 1 each | outer face down | none (flanges and bosses point up) |
-| `top_plate` | 1 | outer face down | none |
+| `longeron_l`, `longeron_r` | 1 each | standing on the lower flange's edge, strip near vertical | none: both flanges are steeper than 45° this way (outer face down they'd need supports under both). **Use a 5–8 mm brim** |
+| `top_plate` | 1 | standing on a side flange's edge, plate vertical | none (flat, the side flanges would overhang). **Use a 5–8 mm brim** |
 | `panel_lower_l`, `panel_lower_r` | 1 each | outer face down | none (the floor-hook tongues point up) |
 | `panel_upper_l`, `panel_upper_r` | 1 each | outer face down | none |
 | `tpu_strips` | 1 plate | flat; **print in TPU** | none. 13 strips: press them into the formers' seat grooves |
@@ -256,7 +246,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 |---|---|---|
 | Ø10 × 2 mm N35+ disc magnets | 24 (+ spares) | 12 in the frame flanges (N out), 12 in the panel bosses (S out). With `panel_magnets = false`: 12, plus 12 Ø10 × 1 steel discs |
 | M3 × 10 countersunk | 12 | top plate (4), nose caps (4), tail caps (4), into the formers and the well |
-| M3 × 25 | 4 | longerons → formers (along X, from the cap side) |
+| M3 × 20 | 4 | longerons → formers (along X, from the cap side, into a pilot in the longeron boss) |
 | M3 × 12 | 4 | former feet → floor (nuts under the floor) |
 | M3 × 8 + 20-series drop-in T-nuts | 6 | floor → rails (the rails have a 6.2 mm top slot) |
 | M3 × 12 | 4 | TX2 → towers (the PCB holes are Ø3.95). The fan-bracket corner uses M3 × 16 |
@@ -296,16 +286,16 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 1. Glue the magnets: N side out in the frame flanges, S side out in the panel bosses (check each pair attracts). Press the M3 nuts into their traps.
 2. Join each floor half's two pieces with an **xsplice strap** underneath, bolt the halves to the rails with T-nuts, then join left and right with the **splice strap** underneath.
    - The deck spacers are optional, for bolting through to the deck plate; that needs the top plate off.
-   - Slide the **front frame**'s tongue into the floor rabbet and bolt it.
+   - Drop an M3 nut into each of the two pockets in the **front frame**'s tongue, slide the tongue into the floor rabbet (the floor's nut slots ride over the nuts) and bolt down through the floor.
 3. **Rover I/O relocation:**
    - Unscrew the stock switch, charge port, OLED and antenna from the deck. Feed their leads up the rear pass-hole into the bulkhead.
    - Bolt the **rear tower** (4 × M3) and mount the I/O items, the E-stop and the button.
 4. Run the under-floor cables (see below) **before** anything else goes on the floor. That includes the ESP32 USB through the driver-board access hole.
 5. Bolt the hub to the right floor with the amp on its lid. Put the **battery hoops** over the LiFePO4, then screw the SSD to the hoop bridges. Fit the buck, the **Kinect bracket** and the **speaker pods**.
-6. Fit the **TX2 carrier** on the towers (4 × M3 × 12; the front-left corner also clamps the **fan bracket**). Connect the right-angle DC plug and the down-angle USB.
+6. Fit the **TX2 carrier** on the towers (4 × M3 × 12; the front-right corner also clamps the **fan bracket**). Connect the right-angle DC plug and the down-angle USB.
 7. Bolt the **lidar well** onto the rear-tower beam (2 × M3 × 12), then plug the 7-pin cable into the lidar's underside connector (left side with the head pointing forward, 18 mm forward of the tail-left standoff) and feed the plug down through the slot in the well floor, then mount the lidar from below (4 × M2.5). The wires bend forward over the notch in the rear-tower beam into the body. Strap the Kinect onto its shelf.
 8. **Frame:** screw the four former halves to the floor, then the longerons to the formers, then the top plate (4 countersunk M3). Press the TPU strips into the formers' seat grooves.
-9. **Caps:** fit the tail halves (rest on the bulkhead, 2 M3 each) and the nose halves (front-frame hooks, 2 M3 each). The ReSpeaker mount goes on the left nose half; plug its USB and audio first.
+9. **Caps:** fit the tail halves (rest on the bulkhead, 2 M3 each) and the nose halves (2 M3 each). The ReSpeaker mount goes on the left nose half; plug its USB and audio first.
 10. **Panels:** upper panels onto their magnets, then lower panels (tongues into the floor lip, then swing onto the magnets).
 
 ## Cable plan
@@ -384,10 +374,6 @@ The usual INA219 0.1 Ω shunt tops out around 3.2 A, so a **0.05 Ω shunt** (6.4
 ## Lidar vs Kinect IR
 
 **Short answer: no practical interference.** The RPLidar A1's laser is about 785 nm. The Kinect v1 projects an 830 nm dot pattern that its IR camera sees through a narrow-band filter. They coexist on plenty of robots; at worst the Kinect's IR image shows the lidar's dot faintly. The A1 also uses a modulated, filtered receiver, so the Kinect's steady pattern doesn't affect its ranging. The Kinect sits well below the scan plane (bar top at z 76, scan at 164.6), so the lidar beam never shines into it directly. If you ever see a stray hole in the depth image where the lidar dot lands, it's a pixel or two and passes as the head spins.
-
-## Shape options
-
-`options.scad` and `./render.sh options` render the shell styles from `lib/styles.scad` (skin only) into `renders/options/`, which is git-ignored: regenerate it to compare styles. The chosen style ("current" body + flare nose with a larger flat face) is the one in `params.scad` (`shell_body()`). The other styles were drawn at the rev-1 heights.
 
 ## Known compromises
 

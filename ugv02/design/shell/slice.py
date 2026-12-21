@@ -5,8 +5,8 @@ Writes gcodes/<printer>__<filament>__<print>/<part>.gcode plus summary.tsv, and
 prints a print-time / filament table. gcodes/ is git-ignored.
 
   ./slice.py --printer 0.4mm-nozzle-UBL --filament PLA-1.75-0.95 --print iTopie-3mm-default-fast
-  ./slice.py ... --parts panel_left_r rear_tower      # only these parts
-  ./slice.py ... --supports                          # auto supports (the panels need them)
+  ./slice.py ... --parts panel_lower_l rear_tower    # only these parts
+  ./slice.py ... --supports                          # auto supports (only the nose caps need them)
   ./slice.py ... --kinect                            # include the Kinect variants and bracket
   ./slice.py --list                                  # show the available profiles
 

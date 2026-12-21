@@ -17,7 +17,7 @@ C_AUD = [0.1, 0.75, 0.3];  C_SATA = [0.6, 0.2, 0.8];  C_ROV = [1, 0.5, 0.05]; C_
 // barrel or JST plug passes through, not just the bare cable
 floor_passes = [
     [-102, 0, 12, 64],    // rear: under the rear tower notch (deck I/O wiring, power)
-    [77, 44, 14, 16],     // nose-left (clear of the screw at [80, 30]): power up to the buck converter
+    [63, 40, 14, 12],     // nose-left (behind the front-left TX2 tower, clear of the screw at [80, 30]): power up to the buck converter
     [60, 56, 18, 14],     // left: left speaker lead from the amp
     [-80, -60, 18, 16],   // right-rear: amp → left speaker via the raceway
 ];
@@ -29,7 +29,7 @@ floor_passes = [
 cables = [
     ["battery barrel + balance leads → parked at the left-rear corner (12 cm)", C_PWR, 5,
         [[-84, 22.5, 60], [-92, 45, 62], [-93, 58, 46]],
-        "under the TX2 board's rear edge, zip-tied to the floor by the left wall: lift panel_left_r to charge"],
+        "under the TX2 board's rear edge, zip-tied to the floor by the left wall: lift panel_lower_l (the charge door) to charge"],
     ["barrel junction → fuse → INA219 shunt → LVD → E-stop (NC) → TX2 DC jack", C_PWR, 5,
         [[-93, 61, 14], [-94, 50, 20], [-94, 30, 62], [-94, 20, 90], [-62, estop_c[1], estop_c[2]], [-66, 6, 100],
          [-70, 89, 92], [60, 90, 86], [73.5, 89, 80]],

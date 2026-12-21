@@ -1,33 +1,22 @@
 // Fastener cutters. Every module is a NEGATIVE (difference() it away).
-// The nut traps are hex pockets sized for PETG with a 0.3 mm allowance.
+// The nut pockets are hex prisms sized for PETG with a 0.3 mm allowance.
 
 module hex(af, h) { cylinder(d = af / cos(30), h = h, $fn = 6); }
 
-// M3 bolt going down -Z from z=0, with a head counterbore above.
-// len = shank length below z=0.
-module m3_bolt_hole(len = 20, head = 10) {
-    translate([0, 0, -len]) cylinder(d = m3_clear, h = len + eps);
-    cylinder(d = m3_head_d + 0.6, h = head);
+// M3 through a plate whose underside is at p[2], with a hex nut pocket underneath
+module nut_from_below(p, h = 4) {
+    translate([p[0], p[1], p[2] - 1]) cylinder(d = m3_clear, h = h + 2);
+    translate([p[0], p[1], p[2] - eps]) hex(m3_nut_af, m3_nut_h);
 }
-
-// Captive M3 nut pocket at z..z+h, with the bolt clearance through it.
-// side_entry = true opens a slot in +X so the nut slides in from the side.
-module m3_nut_trap(depth = 0, through = 20, side_entry = false, rot = 0) {
-    translate([0, 0, -through / 2]) cylinder(d = m3_clear, h = through);
-    rotate([0, 0, rot]) translate([0, 0, depth]) {
-        hex(m3_nut_af, m3_nut_h);
-        if (side_entry)
-            translate([0, -m3_nut_af / 2, 0]) cube([30, m3_nut_af, m3_nut_h]);
-    }
+// M3 through a plate of thickness t from z0, with the nut sunk flush in its top face
+module nut_from_above(p, z0, t) translate([p[0], p[1], z0 - 1]) {
+    cylinder(d = m3_clear, h = t + 2);
+    translate([0, 0, t + 1 - m3_nut_h]) hex(m3_nut_af, m3_nut_h + 1);
 }
-
-module m25_nut_trap(depth = 0, through = 20) {
-    translate([0, 0, -through / 2]) cylinder(d = m25_clear, h = through);
-    translate([0, 0, depth]) hex(m25_nut_af, m25_nut_h);
-}
-
-// Horizontal teardrop hole along X for support-free printing in Z
-module teardrop_x(d, len) {
-    rotate([0, 90, 0]) linear_extrude(len, center = true)
-        union() { circle(d = d); rotate(45) square(d / 2); }
+// M3 bolt with a side-entry nut pocket at its centre, the slot opening toward +X
+// (rotate to aim it); the bolt runs from -below to +above
+module side_nut_trap(below = 20, above = 11) {
+    translate([0, 0, -below]) cylinder(d = m3_clear, h = below + above);
+    hex(m3_nut_af, m3_nut_h);
+    translate([0, -m3_nut_af / 2, 0]) cube([10, m3_nut_af, m3_nut_h]);
 }
