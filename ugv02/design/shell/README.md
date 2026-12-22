@@ -3,7 +3,7 @@
 This is an OpenSCAD model of everything that sits on the UGV02 deck. It has two layers:
 
 - **Bolted structure:** the floor, the TX2 towers, the rear tower (I/O bulkhead, lidar mast and E-stop), the battery hoops (which also carry the SSD), the speaker pods, the fan bracket, the lidar hat and the Kinect bracket.
-- **A printed frame with flat panels:** the body is a chamfered box. Each side has a vertical wall, a 45° chamfer, a gently sloped lid shoulder and a flat lid; the nose and tail are flat vertical faces, and every edge round them is chamfered 45°. Between X −100 and 68 the cross-section is constant, so that stretch is flat 2.4 mm panels on a frame (two formers, two longerons, a top plate = the lid). The nose and tail are caps, two halves each.
+- **A printed frame with flat panels:** the body is a chamfered box. Each side has a near-vertical wall (tucked in 3° at the floor, so the rail bolts sit outside the skin), a 45° chamfer, a gently sloped lid shoulder and a flat lid; the nose and tail are flat vertical faces, and every edge round them is chamfered 45°. Between X −100 and 68 the cross-section is constant, so that stretch is flat 2.4 mm panels on a frame (two formers, two longerons, a top plate = the lid). The nose and tail are caps, two halves each.
 - **Character:** the nose face has a recessed dark **visor** (camera aperture, fan grille on the right, matching grille on the left) and a **status light bar** as the mouth. The lidar sits on a short **hat** on the lid, and the ReSpeaker sits flat in front of it. Ø10 × 2 mm magnet pairs (12 pairs, 24 magnets) hold the removable panels.
 
 All printed parts are PETG. Each fits a 195 × 175 × 175 bed **with a 1 cm margin on every side** (175 × 155 × 165), and `render.sh` enforces that.
@@ -141,7 +141,7 @@ $SS --export-gcode --load $CFG/printer/0.4mm-nozzle-UBL.ini --load $CFG/filament
 
 The PLA profile has no density, so SuperSlicer reports 0 g. Weight ≈ length (mm) × 2.405 mm² × 1.24 g/cm³ ÷ 1000.
 
-**Chamfered box, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **39 h 00 m** (≈ 752 g), `-fast` **30 h 40 m** (≈ 752 g), `-fast-prototype` **26 h 37 m** (≈ 606 g). The per-part table below is from the angular design; the box's top plate (the whole lid) takes 2 h 01 m on `-fast`, the nose caps 1 h 48 m / 1 h 44 m, the tail caps 53 m / 44 m and the lidar hat 57 m.
+**Chamfered box, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **38 h 02 m** (≈ 734 g), `-fast` **29 h 56 m** (≈ 734 g), `-fast-prototype` **26 h 02 m** (≈ 592 g). The per-part table below is from the angular design; the box's top plate (the whole lid) takes 2 h 01 m on `-fast`, the nose caps 1 h 48 m / 1 h 44 m, the tail caps 53 m / 44 m and the lidar hat 57 m.
 
 The shell itself (frame, flat panels and caps) is about 13 h 45 m on `-fast`, against about 14 h 50 m for the previous 8 big panels. The removable side panels take 3 h 47 m in all, vs 7 h 45 m before. Per part on `-fast`:
 
@@ -166,17 +166,17 @@ The nose caps still need supports touching the build plate only, for the undercu
 | Level (z) | What sits there |
 |---|---|
 | 0 | UGV02 deck plate. The 20 × 10 side rails sit at Y ±101.5, X ±72 |
-| 0–10 | **Raceway**: the gap under the floor, used for cables. Pass-holes at the rear (12 × 64), nose-left (14 × 12), left (18 × 14) and right-rear (18 × 16), big enough to feed USB-A, barrel and JST plugs through |
+| 0–10 | **Raceway**: the gap under the floor, used for cables. Pass-holes at the rear (X −108…−86.5, Y ±28: behind the battery, against the deck's display cut-out), nose-left (14 × 12), left (16 × 14) and right-rear (18 × 16), big enough to feed USB-A, barrel and JST plugs through |
 | 10–14 | **Floor**: four pieces (left/right × rear/front of X −12), bolted to the rail slots with M3 drop-in T-nuts and joined by straps underneath (one along Y = 0, one across each X −12 joint). Hex-lightened when `hex_lighten` is on. **Front frame** under the nose |
 | 10–14 | **Driver-board access hole** in the floor (X 33…70, Y ±30). It sits over the deck cut-out where the ESP32 board's two USB-C ports (ESP32 and LIDAR) face forward. Cables drop into the raceway here; lift the battery (2 hoops, 4 screws) to reach the board |
 | 14–59 | LiFePO4 155 × 75 × 45, lying flat, left of centre (X −85…70, Y −15…60) |
 | 14–42 | USB-HUB-4U flat on the right floor (X −9…77, Y −75…−27). The four A ports face the right wall: use right-angle plugs. The USB-B/DC input faces the battery. The PAM8403 amp sits on the hub's lid |
-| 14–76 | Speaker pods on the vertical side walls (left X −10, right X −45 behind the hub). Buck converter on the front frame in the nose |
+| 14–76 | Speaker pods on the side walls (left X −10, right X −45 behind the hub). Buck converter on the front frame in the nose |
 | 42–76 | **Kinect lite** bar across the nose as a chin (X 100…140, ±115 wide), on a bolted bracket off the front frame. With it fitted, the Kinect bar takes the mouth's place and the light bar is left out |
 | 60–66 | **Status light bar** (mouth) across the face, Y ±45: a clear/natural PETG diffuser (`light_bar`) glued into the slot, holding a 10 mm WS2812B strip |
 | 62.5–69.5 | 2.5" SSD flat on the two battery-hoop bridges |
 | 72 | **Jetson TX2 carrier PCB** on 4 printed towers at its mini-ITX holes. It isn't rotated: the camera (E3326, flat on J22, sensor beside J26) looks forward at z 88.6, and the I/O edge (DC jack at the front-left corner, USB3, antennas) faces the rover's **left**. The board is shifted 4 mm right so right-angle plugs fit inside the left wall |
-| 14–100 | Vertical side walls at Y ±101: room for the right-angle plugs on the TX2's left edge. The flat nose face is at X 116, the flat tail face at X −118; the four vertical corners are chamfered 18 mm |
+| 14–100 | Side walls, ±96 at the floor leaning out to ±101 (the rail T-nut bolts at ±101.5 stay outside the skin): room for the right-angle plugs on the TX2's left edge. The flat nose face is at X 116, the flat tail face at X −118; the four vertical corners are chamfered 18 mm |
 | 80–104 | **Visor**, recessed 4 mm into the nose face with 45° walls (Y ±66): camera aperture (lens at z 88.6), fan grille on the right, matching grille on the left |
 | 100–116 | 45° chamfer (the longerons) |
 | 116–126 | Lid shoulder, sloped about 17° (the upper panels), up to the flat lid (Y ±52) |
@@ -202,7 +202,7 @@ The antennas sit low so the whips, swivelled up and 15° outboard, stay below th
   - **Longerons:** the 45° chamfer strip (z 100 to 116) on each side is a fixed panel. Flanges along its edges seat the panels above and below it, and it's screwed to both formers (one M3 along X at each end, from the cap side).
   - **Top plate (the lid):** the flat top from former to former. Four countersunk M3 go down into the two formers (the rear ones at Y ±47.5, outside the hat). Its side flanges seat the upper panels. It carries the hat and the ReSpeaker.
 - **Removable flat panels**, by hand, no tools:
-  - **Lower** (`panel_lower_l/_r`, the vertical side wall): tongues into the floor-lip windows, plus 2 magnets into the longeron's lower flange. **The left one is the charge door.**
+  - **Lower** (`panel_lower_l/_r`, the side wall): tongues into the floor-lip windows, plus 2 magnets into the longeron's lower flange. **The left one is the charge door.**
   - **Upper** (`panel_upper_l/_r`, the lid shoulder, with the vents): 2 magnets into the longeron's upper flange and 2 into the top plate's side flange.
   - **Magnets: 12 pairs** (24 × Ø10 × 2). One of each pair is glued into a frame flange pocket, the other into a pocket in a 1 mm boss on the panel's inner face (1.2 mm of skin stays behind it, so it doesn't show through). A pair holds about twice as hard as a magnet on a steel disc.
   - **Polarity rule:** every magnet in a **frame** part (longerons, top plate) goes in **N side out**; every magnet in a **panel** goes in **S side out**. Mark one face of the whole stack with a marker first, and check each pair attracts before the glue sets.
@@ -223,7 +223,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | `xsplice_strap` | 2 | flat | none (joins each floor half's two pieces underneath) |
 | `splice_strap` | 1 | flat | none (joins left and right underneath) |
 | `front_frame_l`, `front_frame_r` | 1 each | flat | none (two halves: the box nose is too wide for the bed in one piece) |
-| `deck_spacer` | 12 | upright | none (optional: they only matter if you bolt through to the deck) |
+| `deck_spacer` | 6 | upright | none (free-standing: 4 under the floor, 2 under the front frame, each screwed to the part above and standing on a hole-free spot of the deck) |
 | `rear_tower` | 1 | upright, as installed | small, under the E-stop plate's bottom edge |
 | `battery_hoop` | 2 | on its side | none |
 | `speaker_pod_left/right` | 1 + 1 | as installed (foot on the bed, plate 5° off vertical) | none |
@@ -254,6 +254,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | Ø10 × 2 mm N35+ disc magnets | 24 (+ spares) | 12 in the frame flanges (N out), 12 in the panel bosses (S out). With `panel_magnets = false`: 12, plus 12 Ø10 × 1 steel discs |
 | M3 × 10 countersunk | 12 | top plate (4), nose caps (4), tail caps (4), into the formers |
 | M3 × 20 | 4 | longerons → formers (along X, from the cap side, into a pilot in the longeron boss) |
+| M3 × 10 countersunk | 6 | floor / front frame → free-standing deck spacers (self-tap into the spacer) |
 | M3 × 12 | 4 | former feet → floor (nuts under the floor) |
 | M3 × 8 + 20-series drop-in T-nuts | 6 | floor → rails (the rails have a 6.2 mm top slot) |
 | M3 × 12 | 4 | TX2 → towers (the PCB holes are Ø3.95). The fan-bracket corner uses M3 × 16 |
@@ -291,10 +292,10 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 
 1. Glue the magnets: N side out in the frame flanges, S side out in the panel bosses (check each pair attracts). Press the M3 nuts into their traps.
 2. Join each floor half's two pieces with an **xsplice strap** underneath, bolt the halves to the rails with T-nuts, then join left and right with the **splice strap** underneath.
-   - The deck spacers are optional, for bolting through to the deck plate; that needs the top plate off.
+   - **Deck spacers (free-standing):** screw a spacer under the floor at each of its 4 countersunk holes (X −81, Y ±45 and X 47, Y ±65) and under each front-frame half (X 96, Y ±10), M3 × 10 countersunk from above. They just stand on the deck plate, on spots with no hole or slot; nothing is screwed into the rover, so with the rail bolts out the whole body lifts off. Fit them before the battery and hub, which sit over some of them.
    - Drop an M3 nut into each of the two pockets in the **front frame**'s tongue, slide the tongue into the floor rabbet (the floor's nut slots ride over the nuts) and bolt down through the floor.
 3. **Rover I/O relocation:**
-   - Unscrew the stock switch, charge port, OLED and antenna from the deck. Feed their leads up the rear pass-hole into the bulkhead.
+   - Unscrew the stock switch, charge port, OLED and antenna from the deck. Pass them up out of the chassis through the deck's display cut-out and the rear floor hole right behind it, into the bulkhead.
    - Bolt the **rear tower** (4 × M3) and mount the I/O items, the E-stop and the button.
 4. Run the under-floor cables (see below) **before** anything else goes on the floor. That includes the ESP32 USB through the driver-board access hole.
 5. Bolt the hub to the right floor with the amp on its lid. Put the **battery hoops** over the LiFePO4, then screw the SSD to the hoop bridges. Fit the buck, the **Kinect bracket** and the **speaker pods**.
@@ -322,7 +323,7 @@ These runs are drawn in colour in `internals_iso.png` (`show_cables=true`; the w
 | ReSpeaker 3.5 mm → amp → speakers | From the top-plate slot down to the amp on the hub. Right speaker is direct; the left one crosses under the floor via the raceway |
 | SSD → TX2 SATA | From the SSD on the battery, round the carrier's left-rear corner |
 | J21 3.3 V + I²C → TX2 OLED and INA219 (in parallel); rear button → S4 | Along the right edge over the carrier (J21 and S4 are on the right/front edge), down between the mast legs to the bulkhead |
-| Rover switch, charge port, OLED, antenna | Deck holes → raceway → rear pass-hole → bulkhead (≈ 10 cm extension for the OLED) |
+| Rover switch, charge port, OLED, antenna | Up through the deck's display cut-out (X −86.8…−65.5) and the rear floor hole behind it → bulkhead (≈ 10 cm extension for the OLED). The battery's rear end overhangs the front of the cut-out, so feed them out at its back edge |
 | TX2 Wi-Fi | Carrier antenna bracket (left edge) → back along the left wall → 2 × RP-SMA pigtails → bulkhead |
 
 The zip-tie slots are in the floor along the left run and in both mast legs at z 50, 90 and 130.

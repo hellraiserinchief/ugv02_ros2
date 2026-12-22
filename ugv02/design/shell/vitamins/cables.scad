@@ -16,9 +16,9 @@ C_AUD = [0.1, 0.75, 0.3];  C_SATA = [0.6, 0.2, 0.8];  C_ROV = [1, 0.5, 0.05]; C_
 // floor pass-holes into the raceway: [x, y, w(x), h(y)]; sized so a USB-A,
 // barrel or JST plug passes through, not just the bare cable
 floor_passes = [
-    [-102, 0, 12, 64],    // rear: under the rear tower notch (deck I/O wiring, power)
+    [(floor_wire_hole[0][0] + floor_wire_hole[0][1]) / 2, 0, floor_wire_hole[0][1] - floor_wire_hole[0][0], 56],   // rear: behind the battery, against the deck display cut-out (deck I/O wiring, power)
     [63, 40, 14, 12],     // nose-left (behind the front-left TX2 tower, clear of the screw at [80, 30]): power up to the buck converter
-    [60, 56, 18, 14],     // left: left speaker lead from the amp
+    [62, 56, 16, 14],     // left: left speaker lead from the amp (clear of the front-left deck spacer at X 47)
     [-80, -60, 18, 16],   // right-rear: amp → left speaker via the raceway
 ];
 

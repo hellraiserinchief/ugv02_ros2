@@ -64,13 +64,13 @@ hex_af = 12;  hex_web = 3;  hex_border = 7;   // hex across-flats, web between h
 with_kinect = false;       // true: front panel gets the Kinect chin slot (print panel_front_kinect + kinect_bracket)
 
 // ---------------------------------------------------------------- shell outline
-// Box body (box-shell branch): a chamfered box. Cross-section per side: a vertical
-// wall, a 45° chamfer, a gently sloped lid shoulder and a flat lid. The nose and tail
+// Box body (box-shell branch): a chamfered box. Cross-section per side: a near-vertical
+// wall (3° tuck-in at the floor), a 45° chamfer, a gently sloped lid shoulder and a flat lid. The nose and tail
 // are flat vertical faces; every outer edge round them is chamfered 45°.
 // The body is built by body_planes() in lib/body.scad from the values below.
 sh_base_z   = floor_top;
-sh_base_w   = 101;         // the side wall is vertical: same half-width at the bottom...
-sh_chine_z  = 100;         // ...and at the top of the wall
+sh_base_w   = 96;          // the side wall leans out ~3°: tucked in at the floor so the rail T-nut bolts (Y ±101.5) sit outside the skin...
+sh_chine_z  = 100;         // ...widest at the top of the wall
 sh_chine_w  = 101;
 sh_mid_z    = 116;         // top of the 45° chamfer
 sh_mid_w    = 85;

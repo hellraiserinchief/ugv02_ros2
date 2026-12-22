@@ -31,16 +31,25 @@ beam_h   = 6;
 mast_y   = 38;
 tower_d  = 10;
 floor_x  = [-107, 86];
-floor_wire_hole = [[-108, -96], [-32, 32]];   // behind the mast: deck I/O wires → rear bulkhead
+// Behind the battery, right against the deck's display cut-out (X −86.8…−65.5, Y ±26.65):
+// the rover's switch, charge port and antenna come up from the chassis through the
+// cut-out and this hole to the rear bulkhead. (The battery's rear 20 mm covers the
+// front of the cut-out; the buck in the nose leaves no room to move it forward.)
+deck_disp_cut = [[-86.8, -65.5], [-26.65, 26.65]];
+floor_wire_hole = [[-108, batt_c[0] - batt_dims[0] / 2 - 1.5], [-28, 28]];
 drv_access = [[33, 70], [-30, 30]];   // over the deck cut-out in front of the ESP32 driver board
 floor_split = -12;          // each floor half is two pieces (bed limit); joined by an X-splice strap underneath
 xsplice_bolts = [for (dx = [-6, 6], y = [22, 50]) [floor_split + dx, y]];   // clear of the hub's rear screws
-splice_x = [-80, -30, 20];   // the strap stops short of the driver-board access hole
+splice_x = [-54, -20, 20];   // the strap stops short of the driver-board access hole and of the deck display cut-out
 tie_slots = [[-60, 53, 0], [-30, 53, 0], [20, 53, 0], [40, -62, 0], [78, 40, 90],
              [-90, 61, 0]];   // last: tie for the parked charge leads, left-rear corner
 splice_dy = 6;
 rail_bolts_x = [-55, 0, 55];
-deck_feet = concat(deck_m3_holes, deck_pi_grid);
+// Free-standing spacers: they're screwed to the floor (and the front frame) from above
+// and just stand on the deck plate, on spots with no hole or slot under them (checked
+// against the DXF: ≥ 9 mm from any deck feature). Nothing is screwed into the rover:
+// take out the rail bolts and the whole body lifts off.
+deck_feet = [[-81, 45], [-81, -45], [47, 65], [47, -65]];
 
 io_items = [ // [type, Y, Z] on the rear bulkhead (Y as seen in deck frame)
     ["oled096", 18, 60], ["oled091", -18, 66],
@@ -124,9 +133,13 @@ module floor_half(s) {   // s = +1 left, −1 right
                 floor_lip();
                 translate([floor_x[0], s > 0 ? 0 : -RR, 0]) cube([floor_x[1] - floor_x[0], RR, 100]);
             }
-            // TX2 towers (gussets clipped to stay inside the shell and clear of the formers' cap tabs)
+            // TX2 towers (gussets clipped to stay inside the shell, clear of the formers' cap tabs
+            // and of the nose cap's seam ribs)
             intersection() {
-            difference() { shell_inset(skin + 0.5); cap_tabs_keepout("front"); }
+            difference() {
+                shell_inset(skin + 0.5); cap_tabs_keepout("front");
+                intersection() { region("front", fit); shell_inset(skin - 1); difference() { shell_inset(skin - 1); shell_inset(skin + rib_depth + fit); } }
+            }
             for (h = towers_for(s)) translate([h[0], h[1], floor_top - eps]) {
                 cylinder(d = tower_d, h = tx2_pcb_z - floor_top + eps);
                 // gussets only along ±Y, and none pointing into the battery or under the hub
@@ -142,8 +155,9 @@ module floor_half(s) {   // s = +1 left, −1 right
             translate([0, 0, -1]) cylinder(d = m3_clear, h = floor_t + 2);
             translate([0, 0, floor_t - 2.6]) cylinder(d = m3_cbore_d, h = 3);
         }
-        // deck feet: optional M3 through to the deck plate
-        for (p = deck_feet) if (sign(p[1]) == s) translate([p[0], p[1], -1]) cylinder(d = m3_clear, h = floor_top + 2);
+        // deck spacers: countersunk M3 × 10 down through the floor into the spacer (flush: the battery
+        // and the hub sit over some of them)
+        for (p = deck_feet) if (sign(p[1]) == s) spacer_screw_hole(p, floor_top);
         // TX2 tower bolt + side-entry nut 10 below the top
         for (h = towers_for(s)) translate([h[0], h[1], tx2_pcb_z - 10]) rotate(s > 0 ? 0 : 180) side_nut_trap(below = 20, above = 11);
         // splice: a strap underneath, bolts up through it, nuts sunk flush in the floor top
@@ -227,8 +241,12 @@ function floor_screw_points() = concat(
 );
 
 // ================================================================ small parts
-module deck_spacer() {   // floor/front frame → deck plate, 10 tall (optional M3 through)
-    difference() { cylinder(d = 10, h = floor_z0); translate([0, 0, -1]) cylinder(d = m3_clear, h = floor_z0 + 2); }
+module deck_spacer() {   // floor / front frame → deck plate, 10 tall, closed bottom (stands on the plate)
+    difference() { cylinder(d = 10, h = floor_z0); translate([0, 0, 2]) cylinder(d = m3_tap, h = floor_z0); }
+}
+module spacer_screw_hole(p, ztop) translate([p[0], p[1], floor_z0 - 1]) {   // through the plate above a spacer, countersunk
+    cylinder(d = m3_clear, h = ztop - floor_z0 + 2);
+    translate([0, 0, ztop - floor_z0 + 1 - 1.7]) cylinder(d1 = m3_clear, d2 = 6.4, h = 1.7 + eps);
 }
 module splice_strap() {   // under the floor seam, z 7..10
     difference() {
@@ -248,7 +266,7 @@ module splice_strap() {   // under the floor seam, z 7..10
 // rest rides in a slot under the lap that is open to the front, so the floor slides over it.
 ff_bolts = [for (s = [-1, 1]) [80, s * 30]];
 ff_nut_in_tongue = 1.6;
-ff_spacer_y = [-40, -14, 14, 40];   // deck spacers under the front frame (none on the Y = 0 split)
+ff_spacers = [for (s = [-1, 1]) [96, s * 10]];   // one free-standing spacer under each front-frame half, on a clear deck spot
 module ff_nut_slot(p) translate([p[0], p[1], floor_z0 + 2 - eps])   // in the floor, under the lap
     hull() { hex(m3_nut_af, m3_nut_h - ff_nut_in_tongue + 0.2); translate([floor_x[1] + 5 - p[0], 0, 0]) hex(m3_nut_af, m3_nut_h - ff_nut_in_tongue + 0.2); }
 // printed as two halves split at Y = 0 (the box nose is too wide for the bed in one piece);
@@ -277,7 +295,7 @@ module front_frame() {
             translate([0, 0, floor_z0 + 2 - ff_nut_in_tongue]) hex(m3_nut_af, ff_nut_in_tongue + eps);
         }
         for (s = [-1, 1]) nut_from_below([105, s * (kinect_up_y[0] + kinect_up_y[1]) / 2, floor_z0]);   // Kinect bracket feet
-        for (y = ff_spacer_y) translate([floor_x[1] + 8, y, -1]) cylinder(d = m3_clear, h = 30);   // deck spacers
+        for (p = ff_spacers) spacer_screw_hole(p, floor_top);   // deck spacers
         for (y = [-22, 22]) translate([buck_c[0], buck_c[1] + y, floor_z0 - 1]) cylinder(d = m3_tap, h = 10);   // buck board (self-tap)
     }
 }

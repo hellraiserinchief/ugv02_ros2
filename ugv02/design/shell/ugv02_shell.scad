@@ -28,7 +28,7 @@ PARTS = ["front_frame_l", "front_frame_r", "rear_tower", "battery_hoop",
          "panel_rear_l", "panel_rear_r"];
 // panel_front_*_kinect and kinect_bracket are only for when the Kinect lite exists (with_kinect)
 // quantity of each printed part
-QTY = [["battery_hoop", 2], ["deck_spacer", 12], ["xsplice_strap", 2], ["speaker_cup", 2]];
+QTY = [["battery_hoop", 2], ["deck_spacer", 6], ["xsplice_strap", 2], ["speaker_cup", 2]];
 
 C_SHELL = [0.22, 0.23, 0.25];
 C_FRAME = [0.55, 0.57, 0.6];
@@ -50,7 +50,7 @@ module structure_parts() {
         translate(ex([0, 60, 35])) render(convexity = 6) speaker_cup(1);
         translate(ex([0, -60, 35])) render(convexity = 6) speaker_cup(-1);
         translate(ex([90, 0, 140])) render(convexity = 6) fan_bracket();
-        for (p = concat(deck_feet, [for (y = ff_spacer_y) [floor_x[1] + 8, y]]))
+        for (p = concat(deck_feet, ff_spacers))
             translate(ex([0, 0, -20])) translate([p[0], p[1], 0]) deck_spacer();
     }
     color(C_ACCENT) translate(ex([-80, 0, 260])) render(convexity = 6) lidar_hat();
