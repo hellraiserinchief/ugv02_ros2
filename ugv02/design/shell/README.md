@@ -1,9 +1,10 @@
-# UGV02 shell: faceted printed body and hardware mounts
+# UGV02 shell: chamfered-box printed body and hardware mounts
 
 This is an OpenSCAD model of everything that sits on the UGV02 deck. It has two layers:
 
-- **Bolted structure:** the floor, the TX2 towers, the rear tower (I/O bulkhead, lidar mast and E-stop), the battery hoops (which also carry the SSD), the speaker pods, the fan bracket, the sunken lidar well and the Kinect bracket.
-- **A printed frame with flat panels:** between X −100 and 68 the body has a constant cross-section, so it's built from flat 2.4 mm panels on a frame (two formers, two longerons, a top plate). The nose and tail are multi-facet caps, two halves each. Ø10 × 2 mm magnet pairs (12 pairs, 24 magnets) hold the removable panels.
+- **Bolted structure:** the floor, the TX2 towers, the rear tower (I/O bulkhead, lidar mast and E-stop), the battery hoops (which also carry the SSD), the speaker pods, the fan bracket, the lidar hat and the Kinect bracket.
+- **A printed frame with flat panels:** the body is a chamfered box. Each side has a vertical wall, a 45° chamfer, a gently sloped lid shoulder and a flat lid; the nose and tail are flat vertical faces, and every edge round them is chamfered 45°. Between X −100 and 68 the cross-section is constant, so that stretch is flat 2.4 mm panels on a frame (two formers, two longerons, a top plate = the lid). The nose and tail are caps, two halves each.
+- **Character:** the nose face has a recessed dark **visor** (camera aperture, fan grille on the right, matching grille on the left) and a **status light bar** as the mouth. The lidar sits on a short **hat** on the lid, and the ReSpeaker sits flat in front of it. Ø10 × 2 mm magnet pairs (12 pairs, 24 magnets) hold the removable panels.
 
 All printed parts are PETG. Each fits a 195 × 175 × 175 bed **with a 1 cm margin on every side** (175 × 155 × 165), and `render.sh` enforces that.
 
@@ -21,7 +22,7 @@ Other views are in `renders/`: `assembled_rear`, `assembled_side`, `assembled_to
 | Path | What it is |
 |---|---|
 | `ugv02_shell.scad` | Top level. `part="assembly"` (default) or a part name; `explode=0..1`; `show_shell`, `show_vitamins`, `show_cables`, `show_scan`; `check` / `check_parts` collision modes |
-| `params.scad` | All shared dimensions: bed, PETG fits, magnets, fasteners, DXF deck features, shell facet outline, cap seams |
+| `params.scad` | All shared dimensions: bed, PETG fits, magnets, fasteners, DXF deck features, the box outline (profile, faces, chamfers), cap seams |
 | `lib/facets.scad` | The shell body as an intersection of facet half-spaces. Insetting every plane gives an exact uniform skin. `shell_section()` gives exact 2D footprints |
 | `lib/panels.scad` | Cap regions (nose and tail halves) and seam ribs |
 | `parts/frame.scad` | The frame (formers, longerons, top plate) and the flat panels, built from the exact 2D cross-section with mitred edges |
@@ -29,7 +30,7 @@ Other views are in `renders/`: `assembled_rear`, `assembled_side`, `assembled_to
 | `parts/structure.scad` | Bolted parts and the internal layout (battery, hub, SSD, buck, speakers, fan, E-stop, rear I/O) |
 | `parts/panels.scad` | The panels, with the camera window, ReSpeaker mount, fan grille, speaker grilles, vents, E-stop opening and bulkhead window |
 | `vitamins/` | Bought-in parts at real dimensions (see sources below), including the Kinect placeholder, and the cable runs |
-| `lib/body.scad` | Builds the shell body's facet planes from the profile in `params.scad` |
+| `lib/body.scad` | Builds the chamfered box's planes from the profile, face and chamfer values in `params.scad` |
 | `frames.yaml` | Sensor poses for the URDF (`laser_frame`, `camera_link`, `kinect_link`, `respeaker_link`, speakers) |
 | `render.sh` | Exports every print-oriented STL to `stl/` (gitignored), checks bed fit, renders `renders/*.png` |
 | `slice.py` | Slices `stl/` into `gcodes/` (gitignored) with SuperSlicer, checking the profiles match |
@@ -83,7 +84,7 @@ Slices through the real part geometry, to print at **100 % (actual size, no "fit
 | `floor_left`, `floor_right` | floor plates: rail bolts, deck feet, pass-holes, driver-board access hole |
 | `tx2_towers` | lay the TX2 carrier on the outline: its 4 holes should sit on the towers |
 | `ssd_hoops` | lay the SSD on the outline: its 4 bottom holes should hit the crosses |
-| `lidar_well` | lay the A1 on it, head on the circle: its 4 holes and motor boss should line up |
+| `lidar_hat` | lay the A1 on it, head on the circle: its 4 holes and the plug slot should line up |
 | `respeaker` | the board's outline and 3 holes, and the cover footprint |
 | `speaker` | the driver's cut-out and 44.5 mm screw square, and the back-cup flange |
 | `fan` | the 40 mm fan's holes (32 mm apart) |
@@ -140,7 +141,7 @@ $SS --export-gcode --load $CFG/printer/0.4mm-nozzle-UBL.ini --load $CFG/filament
 
 The PLA profile has no density, so SuperSlicer reports 0 g. Weight ≈ length (mm) × 2.405 mm² × 1.24 g/cm³ ÷ 1000.
 
-**Frame design, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **38 h 41 m** (≈ 734 g), `-fast` **30 h 19 m** (≈ 734 g), `-fast-prototype` **27 h 47 m** (≈ 606 g).
+**Chamfered box, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **39 h 00 m** (≈ 752 g), `-fast` **30 h 40 m** (≈ 752 g), `-fast-prototype` **26 h 37 m** (≈ 606 g). The per-part table below is from the angular design; the box's top plate (the whole lid) takes 2 h 01 m on `-fast`, the nose caps 1 h 48 m / 1 h 44 m, the tail caps 53 m / 44 m and the lidar hat 57 m.
 
 The shell itself (frame, flat panels and caps) is about 13 h 45 m on `-fast`, against about 14 h 50 m for the previous 8 big panels. The removable side panels take 3 h 47 m in all, vs 7 h 45 m before. Per part on `-fast`:
 
@@ -170,14 +171,18 @@ The nose caps still need supports touching the build plate only, for the undercu
 | 10–14 | **Driver-board access hole** in the floor (X 33…70, Y ±30). It sits over the deck cut-out where the ESP32 board's two USB-C ports (ESP32 and LIDAR) face forward. Cables drop into the raceway here; lift the battery (2 hoops, 4 screws) to reach the board |
 | 14–59 | LiFePO4 155 × 75 × 45, lying flat, left of centre (X −85…70, Y −15…60) |
 | 14–42 | USB-HUB-4U flat on the right floor (X −9…77, Y −75…−27). The four A ports face the right wall: use right-angle plugs. The USB-B/DC input faces the battery. The PAM8403 amp sits on the hub's lid |
-| 14–76 | Speaker pods on the lower chine facets (left X −10, right X −45 behind the hub). Buck converter on the front frame in the nose |
-| 42–76 | **Kinect lite** bar across the nose as a chin (X 100…140, ±115 wide), on a bolted bracket off the front frame |
+| 14–76 | Speaker pods on the vertical side walls (left X −10, right X −45 behind the hub). Buck converter on the front frame in the nose |
+| 42–76 | **Kinect lite** bar across the nose as a chin (X 100…140, ±115 wide), on a bolted bracket off the front frame. With it fitted, the Kinect bar takes the mouth's place and the light bar is left out |
+| 60–66 | **Status light bar** (mouth) across the face, Y ±45: a clear/natural PETG diffuser (`light_bar`) glued into the slot, holding a 10 mm WS2812B strip |
 | 62.5–69.5 | 2.5" SSD flat on the two battery-hoop bridges |
 | 72 | **Jetson TX2 carrier PCB** on 4 printed towers at its mini-ITX holes. It isn't rotated: the camera (E3326, flat on J22, sensor beside J26) looks forward at z 88.6, and the I/O edge (DC jack at the front-left corner, USB3, antennas) faces the rover's **left**. The board is shifted 4 mm right so right-angle plugs fit inside the left wall |
-| 76–88 | Chine and near-vertical wall (widest, ±101): room for the right-angle plugs on the TX2's left edge. The nose chin line is at z 76, with a large flat nose face (cut 32 mm back, leaning back 12°) |
-| 140 | Plateau. The **ReSpeaker** lies flat on it just in front of the lidar well, on a 3 mm printed ring (`respeaker_mount`) under its grille cover. The 3 M2 screws clamp cover, board, ring and top plate (nuts under the plate), so it lifts off with the top plate. Its plug edge faces forward; down-angle plugs drop through a slot in the plate. Cover top ≈ z 155.5, 9 mm below the lidar scan plane |
-| 122.6–142 | **Lidar well**: the lidar sits *in* the body at the rear, on a tray bolted to the rear-tower beam. Its floor clears the TX2 heatsink, and its tail overhangs the rear wall by about 32 mm |
-| 164.6 | RPLidar scan plane, clear of everything (plateau 140, ReSpeaker cover 155.5, antenna tips ≈ 145). Lidar top ≈ 177 |
+| 14–100 | Vertical side walls at Y ±101: room for the right-angle plugs on the TX2's left edge. The flat nose face is at X 116, the flat tail face at X −118; the four vertical corners are chamfered 18 mm |
+| 80–104 | **Visor**, recessed 4 mm into the nose face with 45° walls (Y ±66): camera aperture (lens at z 88.6), fan grille on the right, matching grille on the left |
+| 100–116 | 45° chamfer (the longerons) |
+| 116–126 | Lid shoulder, sloped about 17° (the upper panels), up to the flat lid (Y ±52) |
+| 126 | **Lid** (the top plate, 7.4 mm over the TX2 heatsink). The **ReSpeaker** lies flat on it in front of the hat, on a 3 mm printed ring (`respeaker_mount`) under its grille cover. The 3 M2 screws clamp cover, board, ring and lid (nuts underneath). Its plug edge faces right (−Y); down-angle plugs drop through a slot in the lid, ahead of the heatsink. Cover top ≈ z 141.5 |
+| 126–136 | **Lidar hat**: a low turret on the rear of the lid, bolted through it (4 M3, nuts underneath). The lidar sits on its 4 bosses; its plug sits inside the turret and the wires go down through a slot. The tail overhangs the rear face by about 32 mm, like a cap's brim. **Lid, hat, lidar and ReSpeaker lift off as one unit** (4 countersunk screws, two of them beside the hat) |
+| 173 | RPLidar scan plane, clear of everything (ReSpeaker cover 141.5, antenna tips ≈ 145). Lidar top ≈ 186 |
 
 **Rear wall (I/O bulkhead, bolted and flush with the skin), seen from behind.** From the rover's left (+Y) to its right (−Y):
 
@@ -187,25 +192,26 @@ The nose caps still need supports touching the build plate only, for the undercu
 | Middle | rover SMA antenna (far left) |
 | Bottom | TX2 RP-SMA (far left) · rover power switch · DC charge port · TX2 power button · TX2 RP-SMA (far right) |
 
-The antennas sit low so the whips, swivelled up and 15° outboard, stay below the lidar scan plane and clear the well's tail. The 22 mm E-stop sits higher up, on the tail rake (offset right). It's mounted on the rear tower, not the magnetic panel, so slapping it can't knock the panel off.
+The antennas sit low so the whips, swivelled up and 15° outboard, stay below the lidar scan plane and clear the hat's brim. The 22 mm E-stop sits higher up on the flat tail face (offset right), above the bulkhead. It's mounted on the rear tower, not the magnetic panel, so slapping it can't knock the panel off.
 
 ### What is bolted and what is magnetic
 
-- **Bolted** (M3 with captive hex nuts, no heat-set inserts): everything that carries load or sets a sensor's pose. That covers the floor, the TX2 towers, the rear tower with the lidar mast and E-stop, the lidar well, the Kinect bracket, the hoops, the pods and the fan bracket. A spinning lidar on magnets would creep and quietly ruin SLAM.
+- **Bolted** (M3 with captive hex nuts, no heat-set inserts): everything that carries load or sets a sensor's pose. That covers the floor, the TX2 towers, the rear tower with the mast and E-stop, the lidar hat (through the lid), the Kinect bracket, the hoops, the pods and the fan bracket. A spinning lidar on magnets would creep and quietly ruin SLAM.
 - **The frame** (`parts/frame.scad`), bolted:
-  - **Front and rear formers:** flat 4 mm rings, 8 mm deep inside the skin, in two halves each. Each half has one foot screwed into the floor, and an L seat under the panel ends with a groove for a TPU anti-rattle strip. The rear halves end at the lidar well.
-  - **Longerons:** the strip from the widest line (z 88) up to the shoulder break (z 116) on each side is a fixed panel. Flanges along its edges seat the panels above and below it, and it's screwed to both formers (one M3 along X at each end, from the cap side).
-  - **Top plate:** the top from the lidar well to the nose. Four countersunk M3 go down into the front former and the well's front wall. Its side flanges seat the upper panels.
+  - **Front and rear formers:** flat 4 mm rings, 8 mm deep inside the skin, in two halves each. Each half has one foot screwed into the floor, and an L seat under the panel ends with a groove for a TPU anti-rattle strip.
+  - **Longerons:** the 45° chamfer strip (z 100 to 116) on each side is a fixed panel. Flanges along its edges seat the panels above and below it, and it's screwed to both formers (one M3 along X at each end, from the cap side).
+  - **Top plate (the lid):** the flat top from former to former. Four countersunk M3 go down into the two formers (the rear ones at Y ±47.5, outside the hat). Its side flanges seat the upper panels. It carries the hat and the ReSpeaker.
 - **Removable flat panels**, by hand, no tools:
-  - **Lower** (`panel_lower_l/_r`, base to widest line): tongues into the floor-lip windows, plus 2 magnets into the longeron's lower flange. **The left one is the charge door.**
-  - **Upper** (`panel_upper_l/_r`, shoulder break to top, with the vents): 2 magnets into the longeron's upper flange and 2 into the top plate's side flange.
+  - **Lower** (`panel_lower_l/_r`, the vertical side wall): tongues into the floor-lip windows, plus 2 magnets into the longeron's lower flange. **The left one is the charge door.**
+  - **Upper** (`panel_upper_l/_r`, the lid shoulder, with the vents): 2 magnets into the longeron's upper flange and 2 into the top plate's side flange.
   - **Magnets: 12 pairs** (24 × Ø10 × 2). One of each pair is glued into a frame flange pocket, the other into a pocket in a 1 mm boss on the panel's inner face (1.2 mm of skin stays behind it, so it doesn't show through). A pair holds about twice as hard as a magnet on a steel disc.
   - **Polarity rule:** every magnet in a **frame** part (longerons, top plate) goes in **N side out**; every magnet in a **panel** goes in **S side out**. Mark one face of the whole stack with a marker first, and check each pair attracts before the glue sets.
   - `panel_magnets = false` (in `parts/frame.scad`) switches the panels to Ø10 × 1 steel discs in printed locating rings instead: 12 magnets, weaker, but no polarity to get wrong.
 - **Nose and tail caps** (`panel_front_l/_r`, `panel_rear_l/_r`): two countersunk M3 each, from outside into tabs of the formers. The tail halves rest on the bulkhead.
-- **ReSpeaker mount:** a flat ring on the top plate, clamped by the cover's 3 M2 screws.
+- **ReSpeaker mount:** a flat ring on the lid, clamped by the cover's 3 M2 screws.
+- **Light bar:** glued into the face slot from inside (CA or a bead of hot glue on the flange).
 
-**Removing panels:** lower and upper panels come off by hand. The top plate and caps need a screwdriver (TX2 work, nose and tail access).
+**Removing panels:** lower and upper panels come off by hand. The lid unit and caps need a screwdriver (TX2 work, nose and tail access).
 
 ## Printed parts (PETG)
 
@@ -216,16 +222,17 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | `floor_left_r`, `floor_left_f`, `floor_right_r`, `floor_right_f` | 1 each | flat, as installed | none |
 | `xsplice_strap` | 2 | flat | none (joins each floor half's two pieces underneath) |
 | `splice_strap` | 1 | flat | none (joins left and right underneath) |
-| `front_frame` | 1 | flat | none |
-| `deck_spacer` | 11 | upright | none (optional: they only matter if you bolt through to the deck) |
+| `front_frame_l`, `front_frame_r` | 1 each | flat | none (two halves: the box nose is too wide for the bed in one piece) |
+| `deck_spacer` | 12 | upright | none (optional: they only matter if you bolt through to the deck) |
 | `rear_tower` | 1 | upright, as installed | small, under the E-stop plate's bottom edge |
 | `battery_hoop` | 2 | on its side | none |
 | `speaker_pod_left/right` | 1 + 1 | as installed (foot on the bed, plate 5° off vertical) | none |
 | `speaker_cup` | 2 | closed end on the bed (flange at the top) | none (sealed back box: protects the cone and magnet, keeps loose screws off the magnet, improves bass) |
 | `respeaker_mount` | 1 | flat | none (3 mm ring) |
 | `respeaker_cover` | 1 | top on the bed | none (faceted grille cap over the bare ReSpeaker board) |
+| `light_bar` | 1 | flange on the bed; **clear or natural PETG** | none (diffuser; the LED strip sticks to the back of its flange); not needed with the Kinect |
 | `fan_bracket` | 1 | fan plate flat on the bed, arm up | none |
-| `lidar_well` | 1 | as installed (floor on the bed) | none |
+| `lidar_hat` | 1 | as installed (floor on the bed) | none |
 | `kinect_bracket` | 1 | upside down, shelf on the bed; only with the Kinect | none |
 | `former_front_l/_r`, `former_rear_l/_r` | 1 each | standing on the seat ring (the seat tapers 45° into the band) | none |
 | `longeron_l`, `longeron_r` | 1 each | standing on the lower flange's edge, strip near vertical | none: both flanges are steeper than 45° this way (outer face down they'd need supports under both). **Use a 5–8 mm brim** |
@@ -233,8 +240,8 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | `panel_lower_l`, `panel_lower_r` | 1 each | outer face down | none (the floor-hook tongues point up) |
 | `panel_upper_l`, `panel_upper_r` | 1 each | outer face down | none |
 | `tpu_strips` | 1 plate | flat; **print in TPU** | none. 13 strips: press them into the formers' seat grooves |
-| `panel_front_l`, `panel_front_r` (or `…_kinect`) | 1 each | upside down, top on the bed | tree supports touching the build plate only, for the nose undercut |
-| `panel_rear_l`, `panel_rear_r` | 1 each | upright, as installed: little bed contact, so **use a 5–8 mm brim** | small |
+| `panel_front_l`, `panel_front_r` (or `…_kinect`) | 1 each | upside down, top on the bed | none expected (vertical face, 45° chamfers and visor walls); check the slicer preview |
+| `panel_rear_l`, `panel_rear_r` | 1 each | upright, as installed: little bed contact, so **use a 5–8 mm brim** | none expected (45° lid chamfer) |
 
 **Material:** print the top plate, upper panels and nose caps in **PETG**, since they sit near the TX2 heatsink (PLA softens at about 55–60 °C). PLA is fine for the lower panels.
 
@@ -245,7 +252,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | Item | Qty | Notes |
 |---|---|---|
 | Ø10 × 2 mm N35+ disc magnets | 24 (+ spares) | 12 in the frame flanges (N out), 12 in the panel bosses (S out). With `panel_magnets = false`: 12, plus 12 Ø10 × 1 steel discs |
-| M3 × 10 countersunk | 12 | top plate (4), nose caps (4), tail caps (4), into the formers and the well |
+| M3 × 10 countersunk | 12 | top plate (4), nose caps (4), tail caps (4), into the formers |
 | M3 × 20 | 4 | longerons → formers (along X, from the cap side, into a pilot in the longeron boss) |
 | M3 × 12 | 4 | former feet → floor (nuts under the floor) |
 | M3 × 8 + 20-series drop-in T-nuts | 6 | floor → rails (the rails have a 6.2 mm top slot) |
@@ -254,8 +261,8 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | M3 × 8 | ~10 | hub ears → floor (4), pods → floor (4), Kinect bracket → front frame (2) |
 | M3 × 12 | 8 | speakers: frame → pod plate → back-cup flange (self-tap into the cup) |
 | M3 × 4 | 4 | SSD bottom holes, up through the hoop bridges |
-| M3 × 12 | 2 | lidar well → rear-tower beam (nuts trapped in the beam) |
-| M2.5 × 8 + nuts | 4 | RPLidar → well (screws from below, nuts in the bosses) |
+| M3 × 10 + nuts | 4 | lidar hat → lid (heads counterbored in the hat floor, nuts under the lid) |
+| M2.5 × 12 + nuts | 4 | RPLidar → hat (screws from below, fitted before the hat goes on the lid; nuts in the bosses) |
 | M2 × 20 + nut | 3 | ReSpeaker cover → board → mount ring → top plate, nut underneath |
 | M2 × 6 self-tap | 2 | amp |
 | M3 hex nuts | ~45 | |
@@ -292,8 +299,9 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 4. Run the under-floor cables (see below) **before** anything else goes on the floor. That includes the ESP32 USB through the driver-board access hole.
 5. Bolt the hub to the right floor with the amp on its lid. Put the **battery hoops** over the LiFePO4, then screw the SSD to the hoop bridges. Fit the buck, the **Kinect bracket** and the **speaker pods**.
 6. Fit the **TX2 carrier** on the towers (4 × M3 × 12; the front-right corner also clamps the **fan bracket**). Connect the right-angle DC plug and the down-angle USB.
-7. Bolt the **lidar well** onto the rear-tower beam (2 × M3 × 12), then plug the 7-pin cable into the lidar's underside connector (left side with the head pointing forward, 18 mm forward of the tail-left standoff) and feed the plug down through the slot in the well floor, then mount the lidar from below (4 × M2.5). The wires bend forward over the notch in the rear-tower beam into the body. Strap the Kinect onto its shelf.
-8. **Frame:** screw the four former halves to the floor, then the longerons to the formers, then the top plate (4 countersunk M3). Press the TPU strips into the formers' seat grooves.
+7. Strap the Kinect onto its shelf (if fitted). Glue the **light bar** into the face slot of the nose caps and lay the LED strip in its channel.
+8. **Frame:** screw the four former halves to the floor, then the longerons to the formers. Press the TPU strips into the formers' seat grooves.
+   - **Lid unit** (on the bench): mount the lidar on the **hat** (4 × M2.5 from below), then bolt the hat onto the top plate (4 × M3, nuts underneath), plug the 7-pin cable in from below through the slot (left side with the head pointing forward, 18 mm forward of the tail-left standoff). Clamp the ReSpeaker (ring, board, cover) with its 3 M2 screws. Plug the USB and audio, leave service loops, then screw the lid down (4 countersunk M3).
 9. **Caps:** fit the tail halves (rest on the bulkhead, 2 M3 each) and the nose halves (2 M3 each).
 10. **Panels:** upper panels onto their magnets, then lower panels (tongues into the floor lip, then swing onto the magnets).
 
@@ -307,7 +315,7 @@ These runs are drawn in colour in `internals_iso.png` (`show_cables=true`; the w
 | E-stop → **buck** (nose) | Down the rear pass-hole, along the raceway, up the nose-left pass-hole |
 | Buck 5 V → hub DC, amp, fan, Kinect (+ its 3.3 V / 1.8 V regulators) | Short runs in the nose and right floor. The fan can also take 5 V from J21 |
 | TX2 USB3 → hub in | Down-angle plug at the left edge, down past the battery's front end to the hub's +Y input face |
-| Hub → **RPLidar** | The 7-pin cable plugs into the lidar's underside (left side, 18 mm forward of the tail-left standoff, outer edge in line with it) through a slot in the well floor, runs forward over a notch in the rear-tower beam, then down behind the TX2 rear edge to the USB adapter and the hub. The plug's depth below the standoffs is still estimated (10 mm) |
+| Hub → **RPLidar** | The 7-pin cable plugs into the lidar's underside (left side, 18 mm forward of the tail-left standoff, outer edge in line with it) inside the hat; the wires go down through the slot in the hat floor and the lid, then down behind the TX2 rear edge (ahead of the beam) to the USB adapter and the hub. Leave a service loop: the lid unit lifts off. The plug's depth below the standoffs is still estimated (10 mm) |
 | TX2 micro-USB **OTG** → **ESP32** | From the OTG port on the TX2's left edge, down the left wall, through the left pass-hole, along the raceway and down the driver-board access hole to its USB-C port |
 | Hub → **Kinect** | Forward along the right floor and up beside the Kinect bracket |
 | Hub → **ReSpeaker** | Up past the fan to the slot in the top plate (down-angle micro-USB). **Leave a service loop or a USB joint**: the top plate lifts off with it |
@@ -325,12 +333,12 @@ These are estimates where no official drawing was found. Each one is a single pa
 
 | What | Parameter | Current | Why it matters |
 |---|---|---|---|
-| TX2 heatsink + fan height above the PCB | `tx2_sink_h` | 45 | plateau clearance (currently about 18 mm of air over the fan) |
+| TX2 heatsink + fan height above the PCB | `tx2_sink_h` | 45 | lid clearance (currently about 5 mm of air over the fan, under the lid; the hat floor and ReSpeaker plug slot keep clear of the fan) |
 | E3326 lens position beside J26 and its height | `tx2_cam_b`, `tx2_lens_h` | board (158, 71), 15 above the PCB | camera window and `camera_link` |
 | What's on the carrier's rear (−X) edge under the E-stop | n/a | not modelled | the E-stop body bottom is at z 82, PCB top at 73.6 |
 | Stripped Kinect size and lens positions | `kinect_dims`, `kinect_*_y` | 230 × 40 × 34, IR ±38 | bracket, nose slot and `kinect_link` |
 | RPLidar scan plane above the mount face | `lidar_scan_h` | 37 | `laser_frame` z, **most important for SLAM** |
-| RPLidar motor boss under the base | `lidar_boss_x/drop` | tail, 6 | well-floor clearance hole |
+| RPLidar motor boss under the base | `lidar_boss_x/drop` | tail, 6 | hat boss height (`hat_boss_h`, 7) |
 | USB-HUB-4U ear slot positions | `hub_slots` | ±39.5 × ±14 | hoop spacing |
 | ReSpeaker hole diameter | `rs_holes` | M2 | |
 | 50 mm driver hole pattern and depth | `spk_hole_sq`, `spk_depth` | 44.5, 25 (measured) | pod, cup and grille |
@@ -372,11 +380,11 @@ The usual INA219 0.1 Ω shunt tops out around 3.2 A, so a **0.05 Ω shunt** (6.4
 
 ## Lidar vs Kinect IR
 
-**Short answer: no practical interference.** The RPLidar A1's laser is about 785 nm. The Kinect v1 projects an 830 nm dot pattern that its IR camera sees through a narrow-band filter. They coexist on plenty of robots; at worst the Kinect's IR image shows the lidar's dot faintly. The A1 also uses a modulated, filtered receiver, so the Kinect's steady pattern doesn't affect its ranging. The Kinect sits well below the scan plane (bar top at z 76, scan at 164.6), so the lidar beam never shines into it directly. If you ever see a stray hole in the depth image where the lidar dot lands, it's a pixel or two and passes as the head spins.
+**Short answer: no practical interference.** The RPLidar A1's laser is about 785 nm. The Kinect v1 projects an 830 nm dot pattern that its IR camera sees through a narrow-band filter. They coexist on plenty of robots; at worst the Kinect's IR image shows the lidar's dot faintly. The A1 also uses a modulated, filtered receiver, so the Kinect's steady pattern doesn't affect its ranging. The Kinect sits well below the scan plane (bar top at z 76, scan at 173), so the lidar beam never shines into it directly. If you ever see a stray hole in the depth image where the lidar dot lands, it's a pixel or two and passes as the head spins.
 
 ## Known compromises
 
-- The TX2 dev-kit carrier is 170 × 170 mm and its I/O plugs come out of its left edge, so the body is wide: about 258 × 202 mm in plan, plus the Kinect bar (±115) and the lidar tail. Rev 2 lowered it: plateau 140 (was 160), scan plane 164.6 (was 217), lidar top about 177 (was 229) above the deck.
+- The TX2 dev-kit carrier is 170 × 170 mm and its I/O plugs come out of its left edge, so the body is wide: about 234 × 202 mm in plan, plus the Kinect bar (±115) and the lidar tail. The box (this branch) is lower again: lid 126 (the angular body's plateau was 140), scan plane 173 (164.6 with the sunken well), lidar top about 186 above the deck.
 - With `hex_lighten=true`, each panel takes about 3–4 minutes to render in OpenSCAD 2021 (CGAL); `assembled_iso_hex.png` shows that look. A newer OpenSCAD with the manifold backend is much faster.
 - The camera window is a 56 × 36° FOV pyramid from a lens about 43 mm behind the nose skin. Shrink `cam_hfov` / `cam_vfov` if you want a smaller hole.
 - The top plate carries the ReSpeaker, so its USB and audio need a service loop or an inline joint.

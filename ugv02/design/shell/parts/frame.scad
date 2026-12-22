@@ -115,7 +115,7 @@ module former_half(which, s) {   // which: "front" | "rear"; s: +1 left / −1 r
             } }
             for (b = cap_screw_pts(which)) if (sign(b[0][1]) == s) former_cap_tab(b, which);
             for (j = longeron_joints(which)) if (sign(j[1]) == s) former_joint_pad(j);
-            if (which == "front") for (p = top_screws("front")) if (sign(p[1]) == s)
+            for (p = top_screws(which)) if (sign(p[1]) == s)
                 translate([seat_x0, p[1] - 4, sh_top_z - skin - fit - 10]) cube([p[0] + 2 - seat_x0, 8, 10]);   // top-plate screw boss, down to the seat end (stands on the bed when printed)
         }
         translate([-RR, s > 0 ? -2 * RR : 0, -RR]) cube(2 * RR);   // only this half (front halves meet at Y = 0)
@@ -124,7 +124,7 @@ module former_half(which, s) {   // which: "front" | "rear"; s: +1 left / −1 r
             for (k = [0 : 3]) polygon(fquad(k, d_seat - 0.01, d_seat + tpu_groove[1]));
         translate([f[0], f[1], floor_top - 1]) cylinder(d = m3_clear, h = 30);                         // foot screw
         for (j = longeron_joints(which)) if (sign(j[1]) == s) translate([j[0], j[1], j[2]]) rotate([0, 90, 0]) cylinder(d = m3_clear, h = 40, center = true);
-        if (which == "front") for (p = top_screws("front")) if (sign(p[1]) == s) translate([p[0], p[1], sh_top_z - 30]) cylinder(d = m3_tap, h = 30);
+        for (p = top_screws(which)) if (sign(p[1]) == s) translate([p[0], p[1], sh_top_z - 30]) cylinder(d = m3_tap, h = 30);
         for (b = cap_screw_pts(which)) if (sign(b[0][1]) == s) cap_screw_hole(b, m3_tap);
         former_keepouts(which, s);
     }
@@ -140,8 +140,6 @@ module former_keepouts(which, s) {
         // the cables that run back along the left wall (outer 3 mm of the band stays)
         if (s > 0) translate([prism_x[1] - 30, 60, 74]) cube([40, sh_chine_w - d_seat - 3 - 60, 18]);
     }
-    if (which == "rear")   // the lidar well: the rear halves end against its walls
-        translate([well_x[0] - 2, -well_y - 2, well_floor[0] - 2]) cube([well_x[1] - well_x[0] + 4, 2 * well_y + 4, 40]);
 }
 
 // ---------------------------------------------------------------- longeron (shoulder-1 strip, fixed)
@@ -194,15 +192,14 @@ module longeron(s) {
         for (w = ["front", "rear"], j = longeron_joints(w)) if (sign(j[1]) == s)
             let(xa = w == "front" ? flange_x[1] - 10 : flange_x[0], xb = w == "front" ? prism_x[1] : prism_x[0])
                 translate([min(xa, xb) - 1, j[1], j[2]]) rotate([0, 90, 0]) cylinder(d = m3_tap, h = abs(xb - xa) + 12);
-        mast_opening();
     }
 }
 
 // ---------------------------------------------------------------- top plate (screwed)
-top_x = [well_x[1] + 1.5, prism_x[1]];
-function top_screws(which) =
+top_x = prism_x;   // the lid runs former to former; the lidar hat sits on it
+function top_screws(which) =   // rear ones outside the hat's footprint, so the lid unit lifts off without taking the hat off
     which == "front" ? [for (s = [-1, 1]) [prism_x[1] - former_t / 2, s * 25, sh_top_z - skin - 6]]
-  : [for (s = [-1, 1]) [top_x[0] + 4, s * 25, sh_top_z - skin - 6]];
+  : [for (s = [-1, 1]) [prism_x[0] + former_t / 2, s * 47.5, sh_top_z - skin - 6]];
 module top_plate2d() {
     for (s = [-1, 1]) mirror([s > 0 ? 0 : 1, 0]) inside_of(3) close2d() {
         polygon(fquad(3, 0, skin, mitre_gap / 2, 0));
@@ -215,26 +212,17 @@ module top_plate() {
         union() {
             translate([top_x[0], 0, 0]) rotate([90, 0, 90]) linear_extrude(top_x[1] - top_x[0])
                 for (s = [-1, 1]) mirror([s > 0 ? 0 : 1, 0]) inside_of(3) polygon(fquad(3, 0, skin, mitre_gap / 2, 0));
-            translate([top_x[0], 0, 0]) rotate([90, 0, 90]) linear_extrude(flange_x[1] - top_x[0]) top_plate2d();
+            translate([flange_x[0], 0, 0]) rotate([90, 0, 90]) linear_extrude(flange_x[1] - flange_x[0]) top_plate2d();
         }
         for (x = top_mag_x, s = [-1, 1]) flange_magnet(_fl_face(2, 3, flange_l / 2), 2, x, s);
         for (w = ["front", "rear"], p = top_screws(w)) translate([p[0], p[1], sh_top_z - skin - 1]) {
             cylinder(d = m3_clear, h = 10);
             translate([0, 0, skin + 1 - 1.7]) cylinder(d1 = m3_clear, d2 = 6.4, h = 1.7 + eps);   // countersink
         }
-        mast_opening();
+        hat_plate_cuts();
         respeaker_plate_cuts();
     }
 }
-// bosses that take the top-plate screws: on the front former (part of it) and on the lidar well's front wall
-module top_boss(p, h = 10) translate([p[0], p[1], sh_top_z - skin - h]) cylinder(d = 8, h = h - fit);
-module well_top_bosses() {
-    for (p = top_screws("rear")) difference() {
-        hull() { top_boss(p); translate([top_x[0] - 2.5, p[1] - 4, sh_top_z - skin - 10]) cube([1, 8, 10 - fit]); }
-        translate([p[0], p[1], sh_top_z - skin - 9]) cylinder(d = m3_tap, h = 10);
-    }
-}
-
 // ---------------------------------------------------------------- removable flat panels
 // lower: base → chine; upper: shoulder break → top
 module lower2d() polygon(fquad(0, 0, skin, 0, mitre_gap / 2));
@@ -253,7 +241,7 @@ module flat_panel(kind, s) {   // kind: "lower" | "upper"
         }
         // the TX2 rear-left tower region etc. never reach the skin; only cut-outs here
         if (kind == "lower") speaker_grille(s);
-        if (kind == "upper") { shoulder_vents(s); mast_opening(); }
+        if (kind == "upper") shoulder_vents(s);
         lip_clearance();
         // steel-disc locating rings on the inner face
         for (p = panel_steel_pts(kind)) let(n = fnrm(p[2]), q = p3(p[1], p[0], s), m = [0, s * n[0], n[1]]) {
@@ -278,15 +266,17 @@ function _surf_z(P, x, y) =      // outer surface Z (from above) at (x, y)
 function _active(P, q) = let(m = [for (p = P) abs(p[1] - p[0] * q)]) search(min(m), m)[0];
 function _face_margin(P, q, i) = min([for (j = [0 : len(P) - 1]) if (j != i) P[j][1] - P[j][0] * q]);
 // a cap tab (14 × 14) must stay off the longeron screw: its head and driver path run along X at the joint
+// The front tabs also stay off the fan bracket's plate (Y fan_c ± 22, up to z ≈ 117).
+function _clear_of_fan(which, q) = which != "front" || abs(q[1] - fan_c[1]) >= 22 + 9;
 function _clear_of_longeron(which, q) = min([for (j = longeron_joints(which)) max(abs(q[1] - j[1]), abs(q[2] - j[2]))]) >= 10.5;
 function _surface_pts(which, s, high) =
     let(P = shell_planes(), x0 = which == "front" ? prism_x[1] : prism_x[0], dx = which == "front" ? 1 : -1)
     [for (o = [4 : 0.5 : 7]) let(x = x0 + dx * o) each concat(
         [for (z = high ? [96 : 2 : 136] : [30 : 2 : 80]) [x, _surf_y(P, x, z, s), z]],
-        high ? [for (y = [40 : 2 : 90]) let(z = _surf_z(P, x, s * y)) if (z >= 96) [x, s * y, z]] : [])];
+        high ? [for (y = which == "front" ? [10 : 2 : 90] : [50 : 2 : 90]) let(z = _surf_z(P, x, s * y)) if (z >= 96) [x, s * y, z]] : [])];
 function _cap_candidates(which, s, high) = let(P = shell_planes())
     [for (q = _surface_pts(which, s, high)) let(i = _active(P, q), m = _face_margin(P, q, i))
-        if (m >= cap_rim_r && _clear_of_longeron(which, q)) [m, q, P[i][0]]];
+        if (m >= cap_rim_r && _clear_of_longeron(which, q) && _clear_of_fan(which, q)) [m, q, P[i][0]]];
 function _best(c) = let(m = [for (e = c) e[0]], k = search(max(m), m)[0]) [c[k][1], c[k][2]];
 function cap_screw_pts(which) = [for (s = [-1, 1], high = [false, true]) _best(_cap_candidates(which, s, high))];
 module former_cap_tab(b, which) {
@@ -304,7 +294,7 @@ module cap_tabs_keepout(which) {   // the former tabs grown by the fit gap
 }
 module cap_tabs_clearance(which) stair_up(cap_print_up(which)) cap_tabs_keepout(which);   // the cap's own ribs keep clear of the tabs
 // "up" while a cap prints: the nose caps print upside down, the tail caps upright
-function cap_print_up(which) = which == "front" ? [0, 0, -1] : [0, 0, 1];
+function cap_print_up(which) = which == "front" ? [-1, 0, 0] : [1, 0, 0];   // caps print face-down
 // Grow a cutter upward (print direction `up`) in a 45° staircase, removing only what
 // is deeper than the skin by more than its height: a rib stub left above the cut
 // then leans on the skin instead of starting in mid-air.

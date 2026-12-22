@@ -2,15 +2,15 @@
 // parts/frame.scad) and their cut-outs, plus the ReSpeaker mount. Each cap is
 // shell skin ∩ region, plus seam ribs. Modelled in deck coordinates as assembled.
 
-// ReSpeaker flat on the plateau, just in front of the lidar well, on a thin printed
-// pedestal. Cover, board, pedestal and top plate are clamped by the same 3 M2 screws
-// (nuts under the plate), so the whole unit lifts off with the top plate. Its USB /
-// 3.5 mm edge faces forward; down-angle plugs drop through a slot in the plate.
-rs_yaw = 180;  rs_ped_h = 3;  rs_x = -4;
-rs_C = [rs_x, 0, sh_top_z + rs_ped_h + rs_pcb_t];          // PCB top centre (cover top ≈ z 155.5, scan plane 164.6)
+// ReSpeaker flat on the lid, in front of the lidar hat, on a thin printed pedestal.
+// Cover, board, pedestal and top plate are clamped by the same 3 M2 screws (nuts
+// under the plate), so it lifts off with the lid. Its USB / 3.5 mm edge faces right
+// (−Y, toward the hub); down-angle plugs drop through a slot in the plate, ahead of
+// the TX2 heatsink.
+rs_yaw = 90;  rs_ped_h = 3;  rs_x = 12;
+rs_C = [rs_x, 0, sh_top_z + rs_ped_h + rs_pcb_t];          // PCB top centre (cover top ≈ z 141.5, lidar scan plane ≈ 173)
 module rs_frame() translate(rs_C) rotate(rs_yaw) children();
 cam_hfov = 56;  cam_vfov = 36;        // camera window cone (deg); widen if the image vignettes
-well_hole = [[well_x[0] - 1.5, well_x[1] + 1.5], [-well_y - 1.5, well_y + 1.5]];
 
 // ---------------------------------------------------------------- cut-outs
 // FOV pyramid from the lens forward, clipped just above the PCB plane (the board blocks
@@ -32,10 +32,40 @@ module camera_window() {
 module camera_tunnel() {
     hull() for (d = [0, skin + rib_depth + 3]) translate([-d, 0, d]) intersection() { camera_window(); shell_skin(); }
 }
-module fan_grille() {
-    // vertical slots: the bars between them follow the skin, so nothing hangs when the cap prints upside down
-    for (dy = [-15 : 6 : 15]) translate([fan_c[0] + 8, fan_c[1] + dy - 1.6, fan_c[2] - 11]) cube([60, 3.2, 28]);   // starts above the Kinect slot (z 78), so the skin between keeps a side root
+// ---------------------------------------------------------------- face
+// The nose face: a dark visor recessed 4 mm into the flat front, with 45° walls (they
+// print unsupported with the cap top-down). Inside it: the camera aperture, the fan's
+// grille on the right and a matching grille on the left ("cheeks"). Below it, the
+// status light bar is the mouth.
+visor_y = 66;  visor_z = [80, 104];  visor_d = 4;
+module visor_prism(g = 0) {   // the recess (g = 0), or the recess grown by g (its back plate and walls)
+    k = g * (sqrt(2) - 1);  K = g * sqrt(2);
+    hull() {
+        translate([sh_nose_x - visor_d - g, -(visor_y - visor_d) - k, visor_z[0] + visor_d - k])
+            cube([eps, 2 * (visor_y - visor_d + k), visor_z[1] - visor_z[0] - 2 * visor_d + 2 * k]);
+        translate([sh_nose_x + 1, -(visor_y + 1) - K, visor_z[0] - 1 - K])
+            cube([eps, 2 * (visor_y + 1 + K), visor_z[1] - visor_z[0] + 2 + 2 * K]);
+    }
 }
+module visor_shell() intersection() { visor_prism(skin); shell_outer(); }
+module fan_grille() {   // vertical slots in the visor's back plate: over the fan on the right, mirrored on the left
+    for (sy = [-1, 1], dy = [-15 : 6 : 15]) translate([sh_nose_x - visor_d - skin - 1, sy * -fan_c[1] + dy - 1.6, visor_z[0] + visor_d + 3])
+        cube([visor_d + skin + 2, 3.2, visor_z[1] - visor_z[0] - 2 * visor_d - 6]);
+}
+// status light bar (mouth): a slot through the face; the printed light_bar diffuser
+// (clear/natural PETG) fills it flush and carries a 10 mm LED strip (WS2812B) behind
+light_y = 45;  light_z = [60, 66];
+module light_slot() translate([sh_nose_x - 10, -light_y, light_z[0]]) cube([20, 2 * light_y, light_z[1] - light_z[0]]);
+module light_bar() {   // as assembled: tongue in the slot, flange behind the skin; the LED strip's own adhesive sticks it to the flange
+    xi = sh_nose_x - skin;   // inner face of the skin
+    difference() {
+        union() {
+            translate([xi, -light_y + fit, light_z[0] + fit]) cube([skin, 2 * (light_y - fit), light_z[1] - light_z[0] - 2 * fit]);   // tongue, flush
+            translate([xi - 1.6, -light_y - 4, light_z[0] - 6]) cube([1.6, 2 * light_y + 8, light_z[1] - light_z[0] + 12]);              // flange
+        }
+    }
+}
+module light_bar_print() translate([0, 0, -(sh_nose_x - skin - 1.6)]) rotate([0, -90, 0]) light_bar();   // flange on the bed, tongue up
 // ---------------------------------------------------------------- ReSpeaker mount
 // A flat octagonal ring (the cover's outline) with the 3 M2 bosses bridged to it:
 // the board rests on it 3 mm clear of the plate (its header pins drop through slots
@@ -58,7 +88,7 @@ module respeaker_mount_local() {
         for (h = rs_holes) translate([h[0], h[1], -1]) cylinder(d = 2.4, h = rs_ped_h + 2);
     }
 }
-module rs_plug_slot() translate([-rs_d / 2 - 20, -16, -60]) cube([26, 32, 62]);   // local frame, z 0 = board top
+module rs_plug_slot() translate([-rs_d / 2 - 15, -16, -60]) cube([21, 32, 62]);   // stops short of the lid's edge   // local frame, z 0 = board top
 module respeaker_mount_print() translate([0, 0, rs_ped_h + rs_pcb_t]) respeaker_mount_local();
 module respeaker_plate_cuts() {    // in the top plate: plug slot, header-pin slots, M2 holes
     rs_frame() {
@@ -116,7 +146,7 @@ module shoulder_vents(s) {   // slots through the upper shoulder above the TX2 h
     for (x = [-48 : 8 : 28]) translate([x, s > 0 ? sh_top_w + 5 : -sh_top_w - 5 - 16, sh_mid_z]) cube([3.5, 16, 40]);
 }
 module rake_exhaust() {      // "platypus" slots in the tail rake
-    for (z = [88 : 7 : 145], y = [[14, 40], [-54, -44]]) translate([sh_tail_x - 5, y[0], z]) cube([30, y[1] - y[0], 3]);
+    for (z = [86 : 7 : 114], y = [[14, 40], [-54, -44]]) translate([sh_tail_x - 5, y[0], z]) cube([30, y[1] - y[0], 3]);
 }
 module estop_opening() {
     translate([sh_tail_x - 20, estop_c[1], estop_c[2]]) rotate([0, 90, 0]) cylinder(d = 46, h = estop_c[0] - 0.5 - (sh_tail_x - 20));
@@ -132,13 +162,6 @@ module bulkhead_window() {   // its top edge rises 50° inward from the outer sk
         translate([xo - 1, -bulk_y - fit, -1]) cube([1, 2 * (bulk_y + fit), zt + 1]);
         translate([xo + skin + 0.8, -bulk_y - fit, -1]) cube([eps, 2 * (bulk_y + fit), zt + 1 + (skin + 1.8) * tan(50)]);   // stays within the skin: the centre rib keeps its root
     }
-}
-module mast_opening() {   // the sunken lidar well passes through the plateau here
-    translate([well_hole[0][0], well_hole[1][0], well_floor[0] - 1])
-        cube([well_hole[0][1] - well_hole[0][0], well_hole[1][1] - well_hole[1][0], 60]);
-    // room for the lidar's plug, which hangs below the well floor
-    translate([lidar_xc + lidar_conn_slot[0][0], lidar_conn_slot[1][0], lidar_mount_z - lidar_conn_drop - 3])
-        cube([lidar_conn_slot[0][1] - lidar_conn_slot[0][0], lidar_conn_slot[1][1] - lidar_conn_slot[1][0], 20]);
 }
 module kinect_slot() {    // the Kinect bar passes through the nose as a chin
     translate([kinect_c[0] - kinect_dims[0] / 2 - 4, -RR / 2, kinect_c[2] - 4]) cube([RR, RR, kinect_dims[2] + 6]);
@@ -173,8 +196,6 @@ module hex_keepouts(name) {
     translate([tx2_lens[0], -90, tx2_top_z]) cube([120, 120, 80]);                   // camera window
     translate([fan_c[0], fan_c[1] - 26, fan_c[2] - 24]) cube([120, 52, 48]);          // fan grille
     translate([sh_tail_x - 30, estop_c[1], estop_c[2]]) rotate([0, 90, 0]) cylinder(d = 60, h = 40);
-    translate([well_hole[0][0] - hex_border, well_hole[1][0] - hex_border, well_floor[0] - 10])
-        cube([well_hole[0][1] - well_hole[0][0] + 2 * hex_border, well_hole[1][1] - well_hole[1][0] + 2 * hex_border, 80]);
     translate([sh_tail_x - 10, -bulk_y - 8, -1]) cube([30, 2 * bulk_y + 16, bulk_z[1] + 8]);
     if (base == "front") translate([kinect_c[0] - kinect_dims[0] / 2 - 10, -RR / 2, kinect_c[2] - 10]) cube([RR, RR, kinect_dims[2] + 20]);
     translate([-RR, -RR, -RR]) cube([2 * RR, 2 * RR, RR + floor_top + lip_h + hex_border]);   // bottom edge / hooks
@@ -197,6 +218,7 @@ module panel(name, kinect = with_kinect) {   // the nose and tail caps
     difference() {
         union() {
             intersection() { shell_skin(); region(name); }
+            if (base == "front") intersection() { visor_shell(); region(name); }
             // ribs above the lip, clear of the former tabs the cap screws into. Every cut
             // into a rib is stepped 45° upward (in print), so no rib stub starts in mid-air.
             difference() {
@@ -209,8 +231,8 @@ module panel(name, kinect = with_kinect) {   // the nose and tail caps
         }
         lip_clearance();
         for (b = cap_screw_pts(which)) if (sign(b[0][1]) == (name[len(name) - 1] == "l" ? 1 : -1)) cap_screw_countersink(b);
-        if (base == "front") { camera_window(); camera_tunnel(); fan_grille(); if (kinect) kinect_slot(); }
-        if (base == "rear")  { bulkhead_window(); estop_opening(); if (!hex_lighten) rake_exhaust(); mast_opening(); }
+        if (base == "front") { visor_prism(); camera_window(); camera_tunnel(); fan_grille(); if (kinect) kinect_slot(); else light_slot(); }
+        if (base == "rear")  { bulkhead_window(); estop_opening(); if (!hex_lighten) rake_exhaust(); }
         if (hex_lighten) panel_hex_cuts(name);
     }
 }

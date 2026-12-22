@@ -45,14 +45,12 @@ module skin_band(depth) {   // from the inner skin surface inward by `depth`
     difference() { shell_inner(); shell_inset(skin + depth); }
 }
 
-// Seam ribs for cap `name` (positive geometry)
+// Seam ribs for cap `name` (positive geometry). The caps print face-down (nose or tail
+// face on the bed), so the seam rib is a ledge at the top of the print: it gets a 45°
+// stepped underside, growing 1 mm thicker per 1 mm closer to the skin.
 module seam_features(name) {
-    difference() {
-        intersection() {
-            skin_band(rib_depth);
-            difference() { region(name); region(name, -rib_t); }
-        }
-        // no rib where the tail rake runs almost parallel to the rear seam (it would become a wall)
-        translate([seam_rear_x - 10, -RR, sh_tail_wall_top_z + 10]) cube([20, 2 * RR, RR]);
+    for (i = [0 : rib_depth - 1]) intersection() {
+        difference() { shell_inner(); shell_inset(skin + rib_depth - i); }
+        difference() { region(name); region(name, -(rib_t + i)); }
     }
 }

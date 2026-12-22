@@ -64,37 +64,27 @@ hex_af = 12;  hex_web = 3;  hex_border = 7;   // hex across-flats, web between h
 with_kinect = false;       // true: front panel gets the Kinect chin slot (print panel_front_kinect + kinect_bracket)
 
 // ---------------------------------------------------------------- shell outline
-// Chosen style (rev 2): the "current" box body with the "flare" nose and a
-// large flat nose face, lowered 20 mm. The body is built by body_planes() in
-// lib/body.scad from the profile below; shell_planes() wraps it.
-// Profile half-widths must shrink faster as z rises (convex).
+// Box body (box-shell branch): a chamfered box. Cross-section per side: a vertical
+// wall, a 45° chamfer, a gently sloped lid shoulder and a flat lid. The nose and tail
+// are flat vertical faces; every outer edge round them is chamfered 45°.
+// The body is built by body_planes() in lib/body.scad from the values below.
 sh_base_z   = floor_top;
-sh_base_w   = 96;          // half-width at the bottom edge (lower facet tucks in)
-sh_chine_z  = 88;          // widest line (frame rev: the old 12 mm wall strip is merged into the lower face)
+sh_base_w   = 101;         // the side wall is vertical: same half-width at the bottom...
+sh_chine_z  = 100;         // ...and at the top of the wall
 sh_chine_w  = 101;
-sh_mid_z    = 116;         // second shoulder break
-sh_mid_w    = 84;
-sh_top_z    = 140;         // plateau height
-sh_top_w    = 44;          // plateau half-width
-sh_nose_x   = 152;         // chevron apex X (cut back by the flat face)
-sh_nose_sweep = 34;        // chevron sweep (deg from the Y axis)
-sh_nose_z   = 76;          // nose chin line (just above the TX2 PCB so the facets clear its front corners and the DC plug)
-sh_nose_glacis = 34;       // upper nose facets (deg from vertical)
-sh_nose_undercut = 6;      // lower nose facets (deg from vertical); steep so the TX2's front corners and towers clear
-sh_nose_flat = 32;         // depth of the flat nose face cut off the apex (larger = bigger face)
-sh_nose_flat_rake = 12;    // flat face lean-back (deg from vertical)
-sh_tail_x   = -118;        // rear wall X
-sh_tail_wall_top_z = 82;   // top of the vertical rear wall (I/O bulkhead area)
-sh_tail_rake = 16;         // tail facet above it (deg from vertical)
-sh_tail_chamfer = [56, 30];// rear plan-view chamfer: starts at |Y| = 56 on the rear wall, runs 30 forward
+sh_mid_z    = 116;         // top of the 45° chamfer
+sh_mid_w    = 85;
+sh_top_z    = 126;         // flat lid (clears the TX2 heatsink, top ≈ 118.6)
+sh_top_w    = 52;          // flat lid half-width
+sh_nose_x   = 116;         // flat front face X
+sh_tail_x   = -118;        // flat rear face X
+sh_corner_ch = 18;         // vertical corner chamfers (plan view), nose and tail
+sh_lid_ch   = 16;          // chamfer where the lid meets the nose and tail faces
+sh_tail_wall_top_z = sh_top_z - sh_lid_ch;   // top of the flat rear face
 
 function shell_body() = [
     ["prof", [[sh_base_z, sh_base_w], [sh_chine_z, sh_chine_w], [sh_mid_z, sh_mid_w], [sh_top_z, sh_top_w]]],
-    ["nose_x", sh_nose_x], ["sweep", sh_nose_sweep], ["nose_z", sh_nose_z],
-    ["glacis", sh_nose_glacis], ["undercut", sh_nose_undercut],
-    ["nose_flat", sh_nose_flat], ["flat_rake", sh_nose_flat_rake],
-    ["tail_x", sh_tail_x], ["tail_z", sh_tail_wall_top_z], ["tail_rake", sh_tail_rake],
-    ["tail_cham", sh_tail_chamfer]];
+    ["nose_x", sh_nose_x], ["tail_x", sh_tail_x], ["corner", sh_corner_ch], ["lid_ch", sh_lid_ch]];
 
 // Shell split (frame rev): nose caps forward of X 68, tail caps behind X −100, and
 // between them the flat panels and frame of parts/frame.scad.

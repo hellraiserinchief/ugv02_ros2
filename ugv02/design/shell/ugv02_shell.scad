@@ -16,9 +16,9 @@ show_cables = true;       // coloured cable runs (see vitamins/cables.scad)
 check = false;            // true: show only vitamin ∩ (structure ∪ panels) collisions
 check_parts = false;      // true: show only structure ∩ panels (printed parts fighting each other)
 
-PARTS = ["front_frame", "rear_tower", "battery_hoop",
+PARTS = ["front_frame_l", "front_frame_r", "rear_tower", "battery_hoop",
          "speaker_pod_left", "speaker_pod_right", "speaker_cup",
-         "respeaker_cover", "respeaker_mount", "fan_bracket", "lidar_well", "kinect_bracket",
+         "respeaker_cover", "respeaker_mount", "fan_bracket", "lidar_hat", "light_bar", "kinect_bracket",
          "splice_strap", "deck_spacer",
          "floor_left_r", "floor_left_f", "floor_right_r", "floor_right_f", "xsplice_strap",
          "former_front_l", "former_front_r", "former_rear_l", "former_rear_r",
@@ -28,7 +28,7 @@ PARTS = ["front_frame", "rear_tower", "battery_hoop",
          "panel_rear_l", "panel_rear_r"];
 // panel_front_*_kinect and kinect_bracket are only for when the Kinect lite exists (with_kinect)
 // quantity of each printed part
-QTY = [["battery_hoop", 2], ["deck_spacer", 11], ["xsplice_strap", 2], ["speaker_cup", 2]];
+QTY = [["battery_hoop", 2], ["deck_spacer", 12], ["xsplice_strap", 2], ["speaker_cup", 2]];
 
 C_SHELL = [0.22, 0.23, 0.25];
 C_FRAME = [0.55, 0.57, 0.6];
@@ -41,7 +41,7 @@ module structure_parts() {
     color(C_FRAME) {
         for (s = [-1, 1], pc = ["r", "f"]) translate(ex([pc == "f" ? 25 : -25, s * 40, 0])) render(convexity = 6) floor_piece(s, pc);
         for (s = [-1, 1]) translate(ex([0, s * 40, -12])) render(convexity = 6) xsplice_strap(s);
-        translate(ex([70, 0, 0])) render(convexity = 6) front_frame();
+        for (s = [-1, 1]) translate(ex([70, s * 20, 0])) render(convexity = 6) front_frame_half(s);
         translate(ex([0, 0, -12])) render(convexity = 6) splice_strap();
         translate(ex([-80, 0, 30])) render(convexity = 6) rear_tower();
         for (x = hoop_xs) translate(ex([0, 0, 45])) translate([x, 0, 0]) render(convexity = 6) battery_hoop();
@@ -50,12 +50,13 @@ module structure_parts() {
         translate(ex([0, 60, 35])) render(convexity = 6) speaker_cup(1);
         translate(ex([0, -60, 35])) render(convexity = 6) speaker_cup(-1);
         translate(ex([90, 0, 140])) render(convexity = 6) fan_bracket();
-        for (p = concat(deck_feet, [for (y = [-40, 0, 40]) [floor_x[1] + 8, y]]))
+        for (p = concat(deck_feet, [for (y = ff_spacer_y) [floor_x[1] + 8, y]]))
             translate(ex([0, 0, -20])) translate([p[0], p[1], 0]) deck_spacer();
     }
-    color(C_ACCENT) translate(ex([-80, 0, 260])) render(convexity = 6) lidar_well();
+    color(C_ACCENT) translate(ex([-80, 0, 260])) render(convexity = 6) lidar_hat();
     if (with_kinect) color(C_ACCENT) translate(ex([120, 0, 0])) render(convexity = 6) kinect_bracket();
     color(C_ACCENT) translate(ex([0, 0, 330])) render(convexity = 6) respeaker_cover();
+    if (!with_kinect) color([0.95, 0.95, 0.85]) translate(ex([160, 0, 0])) render(convexity = 6) light_bar();
     color(C_ACCENT) translate(ex([0, 0, 270])) render(convexity = 6) respeaker_mount();
 }
 
@@ -119,7 +120,8 @@ module print_part(p) {
     if (p == "floor_right_r") translate([0, 0, -floor_z0]) floor_piece(-1, "r");
     if (p == "floor_right_f") translate([0, 0, -floor_z0]) floor_piece(-1, "f");
     if (p == "xsplice_strap") translate([0, 0, -(floor_z0 - 3)]) xsplice_strap();
-    if (p == "front_frame") translate([0, 0, -floor_z0]) front_frame();
+    if (p == "front_frame_l") translate([0, 0, -floor_z0]) front_frame_half(1);
+    if (p == "front_frame_r") translate([0, 0, -floor_z0]) front_frame_half(-1);
     if (p == "splice_strap") translate([0, 0, -(floor_z0 - 3)]) splice_strap();
     if (p == "deck_spacer") deck_spacer();
     if (p == "rear_tower")  translate([0, 0, -floor_top]) rear_tower();
@@ -131,12 +133,13 @@ module print_part(p) {
     if (p == "respeaker_mount") respeaker_mount_print();   // flat, bottom on the bed
     if (p == "respeaker_cover") translate([0, 0, rs_cover_h]) rotate([180, 0, 0]) respeaker_cover_local();   // top on the bed
     if (p == "fan_bracket") translate([0, 0, -(fan_c[0] + 5)]) rotate([0, -90, 0]) fan_bracket();   // fan plate flat on the bed
-    if (p == "lidar_well") translate([0, 0, -well_floor[0]]) lidar_well();
+    if (p == "lidar_hat") translate([0, 0, -well_floor[0]]) lidar_hat();
+    if (p == "light_bar") light_bar_print();   // clear / natural PETG, flange on the bed
     if (p == "kinect_bracket") translate([0, 0, kinect_c[2]]) rotate([180, 0, 0]) kinect_bracket();   // upside down: shelf on the bed
-    // nose caps upside down, top on the bed
+    // nose caps face-down: the flat nose face on the bed, walls and chamfers rising from it
     for (k = [false, true]) {
-        if (p == str("panel_front_l", k ? "_kinect" : "")) translate([0, 0, sh_top_z]) rotate([180, 0, 0]) panel("front_l", k);
-        if (p == str("panel_front_r", k ? "_kinect" : "")) translate([0, 0, sh_top_z]) rotate([180, 0, 0]) panel("front_r", k);
+        if (p == str("panel_front_l", k ? "_kinect" : "")) translate([0, 0, sh_nose_x]) rotate([0, 90, 0]) panel("front_l", k);
+        if (p == str("panel_front_r", k ? "_kinect" : "")) translate([0, 0, sh_nose_x]) rotate([0, 90, 0]) panel("front_r", k);
     }
 
     // ---- frame + flat panels (parts/frame.scad)
@@ -145,8 +148,8 @@ module print_part(p) {
     for (k = ["lower", "upper"], s = [-1, 1]) if (p == str("panel_", k, s > 0 ? "_l" : "_r")) flat_panel_print(k, s);
     if (p == "top_plate") top_plate_print();
     if (p == "tpu_strips") tpu_strips();   // print in TPU
-    for (n = ["rear_l", "rear_r"])   // upright: the rake is only 16° off vertical
-        if (p == str("panel_", n)) translate([0, 0, -sh_base_z]) panel(n);
+    for (n = ["rear_l", "rear_r"])   // face-down: the flat tail face on the bed
+        if (p == str("panel_", n)) translate([0, 0, -sh_tail_x]) rotate([0, -90, 0]) panel(n);
 }
 
 // ---------------------------------------------------------------- main

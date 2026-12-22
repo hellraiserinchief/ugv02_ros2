@@ -25,7 +25,7 @@ floor_passes = [
 // [name, colour, diameter, waypoints, note]
 // Rev 2 layout: TX2 PCB at z 72, I/O edge on the left (Y ≈ 81). Battery left of centre,
 // SSD on the battery hoops, hub flat on the right floor (A ports −Y, input +Y), amp on the
-// hub lid, lidar sunk in a well at the rear, Kinect bar across the nose.
+// hub lid, lidar on a hat at the rear of the lid, Kinect bar across the nose (optional).
 cables = [
     ["battery barrel + balance leads → parked at the left-rear corner (12 cm)", C_PWR, 5,
         [[-84, 22.5, 60], [-92, 45, 62], [-93, 58, 46]],
@@ -43,18 +43,20 @@ cables = [
         "the stripped Kinect board needs 5 V, 3.3 V and 1.8 V; small LDO/buck boards sit on the bracket shelf"],
     ["TX2 USB3 → hub USB-B in", C_USB, 5,
         [[15.5, 89, 78], [15, 90, 60], [10, 60, 30], [20, -10, 22], [30, -26, 22]], "USB-A DOWN-angle plug; down past the battery's front"],
-    ["hub → RPLidar (well)", C_USB, 4.5,
-        [[10, -75, 24], [-40, -80, 40], [-100, -30, 60], [-108, 35, 100], [-108, 35, 124], [-140, 38, 128]],
-        "up behind the TX2 rear edge to the well's cable hole; the 7-pin ribbon runs forward beside the lidar base"],
+    ["hub → RPLidar (hat)", C_USB, 4.5,
+        [[10, -75, 24], [-40, -80, 40], [-92, -30, 60], [-92, 0, 100], [-82, 20, 118], [-82, 20, 128]],
+        "up behind the TX2 rear edge (ahead of the beam) and through the slot in the lid into the hat; plug from below. Leave a service loop: it lifts off with the lid"],
     ["TX2 micro-USB OTG → ESP32 driver board (under the deck)", C_USB, 4.5,
         [[34, 89, 77], [34, 93, 40], [60, 60, 20], [60, 56, 5], [40, 0, 5], [40, 0, -8]],
         "OTG port on the TX2's left edge; down the left wall, through the left pass-hole, along the raceway and the driver-board access hole"],
     ["hub → Kinect USB", C_USB, 4.5, [[50, -75, 24], [80, -70, 30], [100, -40, 50], [104, -40, 56]], ""],
-    ["hub → ReSpeaker (plateau)", C_USB, 4.5,
-        [[40, -75, 24], [58, -60, 60], [50, -10, 100], [44, 7, 128], [40, 7, 144]],
-        "DOWN-angle micro-USB at the board's forward edge, through the slot in the top plate; leave a ~15 cm service loop (the ReSpeaker lifts off with the top plate)"],
+    ["hub → ReSpeaker (lid)", C_USB, 4.5,
+        [[40, -75, 24], [30, -70, 60], [20, -50, 100], [19, -40, 122], [19, -40, 128]],
+        "DOWN-angle micro-USB at the board's right edge, through the slot in the lid (ahead of the TX2 heatsink); leave a ~15 cm service loop (it lifts off with the lid)"],
     ["ReSpeaker 3.5 mm out → amp (hub lid)", C_AUD, 3.5,
-        [[40, -8, 144], [44, -8, 128], [50, -20, 100], [64, -40, 60], [56, -51, 44]], "right-angle 3.5 mm plug, same slot; service loop as above"],
+        [[5, -40, 128], [5, -40, 122], [10, -60, 100], [50, -60, 60], [56, -51, 44]], "right-angle 3.5 mm plug, same slot; service loop as above"],
+    ["buck 5 V + TX2 GPIO (via level shifter) → status light bar (face)", C_SIG, 3,
+        [[86, -25, 22], [100, -30, 40], [108, -30, 60], [110, -30, 63]], "WS2812B strip in the light bar's channel; 5 V, GND and one data line"],
     ["amp → right speaker", C_AUD, 2.5, [[46, -51, 44], [0, -70, 46], [-45, -84, 48]], ""],
     ["amp → left speaker (raceway)", C_AUD, 2.5,
         [[46, -51, 42], [-70, -70, 30], [-80, -60, 5], [60, 56, 5], [60, 56, 20], [0, 80, 40], [-10, 84, 48]], ""],

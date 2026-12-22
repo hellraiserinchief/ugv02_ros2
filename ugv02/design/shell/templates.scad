@@ -2,13 +2,13 @@
 // 100 % and laying the real hardware on top to check sizes and hole positions.
 //
 //   ./render.sh templates        → templates/<name>.dxf and .svg (git-ignored)
-//   openscad -D 'template="lidar_well"' -o lidar_well.dxf templates.scad
+//   openscad -D 'template="lidar_hat"' -o lidar_hat.dxf templates.scad
 //
 // Each template carries a 50 mm scale bar: measure it after printing.
 
 include <common.scad>   // shared include list: keep it in one place
 
-template = "lidar_well";
+template = "lidar_hat";
 // Each template: [name, printed parts it checks, what to lay on it]. The order sets the
 // T01, T02… numbers in the PDF, so add new templates at the end. make_pdfs.py and
 // render.sh read this table.
@@ -18,7 +18,7 @@ TEMPLATE_INFO = [
     ["floor_right", "floor_right_r + floor_right_f",           "rail bolts, deck feet, pass-holes, access hole"],
     ["tx2_towers",  "floor_* towers",                          "lay the TX2 carrier on the outline: its 4 holes on the towers"],
     ["ssd_hoops",   "battery_hoop ×2",                         "lay the SSD on the outline: its 4 bottom holes on the crosses"],
-    ["lidar_well",  "lidar_well",                              "lay the RPLidar A1, head on the circle: 4 holes + motor boss"],
+    ["lidar_hat",  "lidar_hat",                              "lay the RPLidar A1, head on the circle: 4 holes + plug slot"],
     ["respeaker",   "respeaker_mount + respeaker_cover",       "ReSpeaker board outline + 3 holes; cover footprint"],
     ["speaker",     "speaker_pod_left/right, speaker_cup ×2",  "50 mm driver cut-out and 44.5 mm screw square"],
     ["fan",         "fan_bracket",                             "40 mm fan holes (32 mm apart)"],
@@ -81,12 +81,12 @@ module tpl(name) {
         label("SSD on the battery hoops", [-60, 64]);
         scale_bar([-60, -40]);
     }
-    if (name == "lidar_well") {
+    if (name == "lidar_hat") {
         xor2d() {
-            zslice(well_floor[0] + 1.5) lidar_well();
+            zslice(well_floor[0] + 1.5) lidar_hat();
             translate([lidar_xc, 0]) { ring2d(lidar_head_d); square([8, line], center = true); square([line, 8], center = true); }
         }
-        label("Lidar well floor: lay the A1 on it, head on the circle", [-150, 50]);
+        label("Lidar hat floor: lay the A1 on it, head on the circle", [-160, 50]);
         scale_bar([-150, -58]);
     }
     if (name == "respeaker") {

@@ -14,15 +14,15 @@
 deck_above_ground: 0.0839
 
 frames:
-  laser_frame:            # RPLidar A1M8 rotation axis, at the scan plane (sunk in a well at the rear)
+  laser_frame:            # RPLidar A1M8 rotation axis, at the scan plane (on the hat at the rear of the lid)
     parent: deck
-    xyz: [-0.088, 0.0, 0.1646]
+    xyz: [-0.085, 0.0, 0.173]
     rpy: [0.0, 0.0, 0.0]
     notes: >
       The head end faces +X (forward) and the motor/cable end faces rearward.
-      Scan height is the mount face (0.1276) plus 0.037, and that 0.037 is an
-      estimate (measure). The scan plane clears the plateau (0.140) and the
-      ReSpeaker (0.145). rplidar_ros conventions vary with the `inverted`
+      Scan height is the mount face (0.136) plus 0.037, and that 0.037 is an
+      estimate (measure). The scan plane clears the lid (0.126) and the
+      ReSpeaker cover (0.1415). rplidar_ros conventions vary with the `inverted`
       param and firmware, so confirm the yaw with a wall straight ahead. If
       the scan comes out rotated 180°, set yaw to pi.
 
@@ -47,13 +47,13 @@ frames:
       estimates (measure). Power is 5 V + 3.3 V + 1.8 V. The depth and RGB optical frames hang off this with
       their own offsets: IR camera at about y −0.038, RGB at about y +0.012.
 
-  respeaker_link:         # ReSpeaker Mic Array v2.0, PCB centre, top face, flat on the plateau
+  respeaker_link:         # ReSpeaker Mic Array v2.0, PCB centre, top face, flat on the lid
     parent: deck
-    xyz: [-0.004, 0.0, 0.1445]
-    rpy: [0.0, 0.0, 3.1416]       # flat; its USB/3.5 mm edge points forward (+X)
+    xyz: [0.012, 0.0, 0.1305]
+    rpy: [0.0, 0.0, 1.5708]       # flat; its USB/3.5 mm edge points right (−Y)
     notes: >
       Flat, just in front of the lidar well, so the XVF-3000's DOA angle is the
-      azimuth directly; add the board's yaw offset (π). Calibrate once with a
+      azimuth directly; add the board's yaw offset (π/2). Calibrate once with a
       clap straight ahead.
 
   speaker_left_link:      # 50 mm driver cone centre; the axis points out of the left side

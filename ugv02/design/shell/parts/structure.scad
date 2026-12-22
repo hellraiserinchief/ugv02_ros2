@@ -14,21 +14,21 @@ buck_c   = [86, 0];                     // buck converter in the nose, long axis
 spk_xs   = [-10, -45.5];                // speaker X [left, right]; the right one sits behind the hub
 spk_z    = 42;                          // speaker centre on the lower chine facet
 function spk_x(s) = s > 0 ? spk_xs[0] : spk_xs[1];
-fan_c    = [65, -49, 95];               // 40 mm intake fan centre; blows toward −X over the carrier
+fan_c    = [65, -47, 95];               // 40 mm intake fan centre; blows toward −X over the carrier
 amp_on_hub = [hub_c[0] + 22, hub_c[1], floor_top + hub_body[2]];   // PAM8403 taped to the hub lid
-// Sunken lidar: it sits in a well whose floor clears the TX2 heatsink. The axis is set back so
-// the base clears the heatsink fan intake; the tail overhangs the rear wall (~32 mm).
-lidar_xc = -88;
-lidar_mount_z = tx2_top_z + tx2_sink_h + 9;   // ≈ 127.6 (2 mm bosses on a 3 mm floor, 4+ mm over the heatsink)
-well_floor = [lidar_mount_z - 2 - 3, lidar_mount_z - 2];
-well_rim_z = sh_top_z + 2;
-estop_c  = [-98, -16, 98];              // E-stop plate face (head points −X); offset right to leave the TX2 USB3 plug clear
-mast_x   = [-97, -90];                  // mast legs X span (just behind the TX2 rear edge)
-beam_x   = [-97, -88];                  // top beam X span
-beam_top = well_floor[0];               // the lidar well bolts straight onto the beam
-beam_h   = 8;
+// Lidar hat: a short turret that sits ON the lid (the top plate) at the rear and bolts
+// through it. The tail overhangs the rear face like a cap's brim (~32 mm).
+lidar_xc = -85;
+hat_floor_t = 3;  hat_boss_h = 7;
+well_floor = [sh_top_z, sh_top_z + hat_floor_t];   // the hat's floor, resting on the lid
+lidar_mount_z = well_floor[1] + hat_boss_h;         // 136
+well_rim_z = lidar_mount_z - 1;                     // turret walls stop just under the lidar base
+estop_c  = [-98, -16, 97];              // E-stop plate face (head points −X); offset right to leave the TX2 USB3 plug clear
+mast_x   = [-95.6, -89];                 // mast legs X span (just behind the TX2 rear edge)
+beam_x   = [-98, -93];                    // top beam X span
+beam_top = sh_top_z - (skin + fit) - 8 - 0.5;   // under the rear former band; behind the E-stop body (x ≥ −92). Ties the legs, carries the E-stop
+beam_h   = 6;
 mast_y   = 38;
-well_bolt_y = [-27, 36];   // the +Y bolt clear of the lidar connector slot (Y ≤ 32.5)
 tower_d  = 10;
 floor_x  = [-107, 86];
 floor_wire_hole = [[-108, -96], [-32, 32]];   // behind the mast: deck I/O wires → rear bulkhead
@@ -47,7 +47,7 @@ io_items = [ // [type, Y, Z] on the rear bulkhead (Y as seen in deck frame)
     ["switch", 20, 30], ["dc", 4, 30], ["button", -14, 30],
     // antennas low on the bulkhead so the upright whips stay below the lidar scan plane
     ["rpsma", 46, 26], ["rpsma", -46, 26], ["sma", 46, 46]];
-bulk_y = 52;  bulk_z = [floor_top, 78];  bulk_t = 4;
+bulk_y = 52;  bulk_z = [floor_top, 76];  bulk_t = 4;
 
 // The speaker sits on the lower chine facet, which runs from (base_w, base) to (chine_w, chine)
 spk_ang = atan2(sh_chine_w - sh_base_w, sh_chine_z - sh_base_z);   // lean from vertical
@@ -248,8 +248,12 @@ module splice_strap() {   // under the floor seam, z 7..10
 // rest rides in a slot under the lap that is open to the front, so the floor slides over it.
 ff_bolts = [for (s = [-1, 1]) [80, s * 30]];
 ff_nut_in_tongue = 1.6;
+ff_spacer_y = [-40, -14, 14, 40];   // deck spacers under the front frame (none on the Y = 0 split)
 module ff_nut_slot(p) translate([p[0], p[1], floor_z0 + 2 - eps])   // in the floor, under the lap
     hull() { hex(m3_nut_af, m3_nut_h - ff_nut_in_tongue + 0.2); translate([floor_x[1] + 5 - p[0], 0, 0]) hex(m3_nut_af, m3_nut_h - ff_nut_in_tongue + 0.2); }
+// printed as two halves split at Y = 0 (the box nose is too wide for the bed in one piece);
+// each half has its own floor bolt and half of the tongue
+module front_frame_half(s) intersection() { front_frame(); translate([-RR, s > 0 ? 0 : -RR, -RR]) cube([2 * RR, RR, 2 * RR]); }
 module front_frame() {
     difference() {
         union() {
@@ -273,7 +277,7 @@ module front_frame() {
             translate([0, 0, floor_z0 + 2 - ff_nut_in_tongue]) hex(m3_nut_af, ff_nut_in_tongue + eps);
         }
         for (s = [-1, 1]) nut_from_below([105, s * (kinect_up_y[0] + kinect_up_y[1]) / 2, floor_z0]);   // Kinect bracket feet
-        for (y = [-40, 0, 40]) translate([floor_x[1] + 8, y, -1]) cylinder(d = m3_clear, h = 30);   // deck spacers
+        for (y = ff_spacer_y) translate([floor_x[1] + 8, y, -1]) cylinder(d = m3_clear, h = 30);   // deck spacers
         for (y = [-22, 22]) translate([buck_c[0], buck_c[1] + y, floor_z0 - 1]) cylinder(d = m3_tap, h = 10);   // buck board (self-tap)
     }
 }
@@ -308,7 +312,7 @@ module rear_tower() {
             translate([rt_x0, -bulk_y, bulk_z[0]]) cube([bulk_t, 2 * bulk_y, bulk_z[1] - bulk_z[0]]);
             // foot on the floor
             intersection() {   // stays inside the floor lip at the tail chamfers
-                translate([rt_x0, -bulk_y, floor_top]) cube([mast_x[1] + 5 - rt_x0, 2 * bulk_y, 4]);
+                translate([rt_x0, -bulk_y, floor_top]) cube([mast_x[1] + 3 - rt_x0, 2 * bulk_y, 4]);
                 shell_inset(skin + fit + lip_w + 0.3);
             }
             // side webs (bulkhead ↔ mast)
@@ -347,11 +351,6 @@ module rear_tower() {
             cylinder(d = estop_hole, h = 6);
             translate([estop_hole / 2 - 1, -1.6, 0]) cube([3, 3.2, 6]);
         }
-        // lidar-well bolts into the beam, side-entry nut traps 4 below the beam top
-        for (y = well_bolt_y) translate([(beam_x[0] + beam_x[1]) / 2, y, beam_z[1]]) {
-            translate([0, 0, -beam_h - 1]) cylinder(d = m3_clear, h = beam_h + 2);
-            translate([0, 0, -4 - m3_nut_h / 2]) { rotate(30) hex(m3_nut_af, m3_nut_h); translate([0, -m3_nut_af / 2, 0]) cube([10, m3_nut_af, m3_nut_h]); }
-        }
         // foot screws to the floor
         for (s = [-1, 1], x = rt_screw_x) translate([x, s * 46, floor_top - 1]) {
             cylinder(d = m3_clear, h = 10);
@@ -360,9 +359,7 @@ module rear_tower() {
         // deck I/O wiring comes up through the floor and this notch in the foot
         translate([floor_wire_hole[0][0] - 2, floor_wire_hole[1][0], floor_top - 1]) cube([floor_wire_hole[0][1] - floor_wire_hole[0][0] + 4, floor_wire_hole[1][1] - floor_wire_hole[1][0], 10]);
         // zip-tie slots through the mast legs (lidar USB, OLED, antennas run up/down here)
-        for (s = [-1, 1], z = [50, 90, 130]) translate([mast_x[0] - 1, s * mast_y - 1.75, z]) cube([mast_x[1] - mast_x[0] + 2, 3.5, 2]);
-        // notch under the lidar's connector: the plug sits here and its wires bend forward
-        translate([beam_x[0] - 1, lidar_conn[1][0] - 2, max(lidar_mount_z - lidar_conn_drop - 1.5, beam_z[0] + 3)]) cube([beam_x[1] - beam_x[0] + 2, lidar_conn[1][1] - lidar_conn[1][0] + 4, 20]);
+        for (s = [-1, 1], z = [50, 90]) translate([mast_x[0] - 1, s * mast_y - 1.75, z]) cube([mast_x[1] - mast_x[0] + 2, 3.5, 2]);
     }
 }
 
@@ -461,21 +458,25 @@ module fan_bracket() {
     }
 }
 
-// ================================================================ lidar well (sunken lidar)
-// A tray that drops through an opening in the plateau and bolts onto the rear-tower
-// beam. The lidar sits on 2 mm bosses inside it, with its scan plane just above the
-// plateau. The tray's tail end overhangs the rear wall.
+// ================================================================ lidar hat
+// A low turret on the lid at the rear: a 3 mm floor that sits on the top plate, walls
+// with a 45° chamfered rim, and 4 bosses the lidar sits on (M2.5 from below, nuts on
+// top). 4 M3 bolt it through the top plate (nuts under the plate), so lid, hat, lidar
+// and ReSpeaker lift off together. The lidar's plug sits inside the turret; its wires
+// go down through a slot in the floor and the plate.
 lidar_holes_deck = [for (h = lidar_holes) [lidar_xc + h[0], h[1]]];
 well_x = [lidar_xc - (lidar_L - lidar_axis_from_head) - 3, lidar_xc + lidar_axis_from_head + 3];
-well_y = 43;                             // 5 mm side gaps so the tail ribbon can run forward beside the base
+well_y = 43;
 well_wall = 2.4;
-module lidar_well() {
-    well_top_bosses();   // take the top plate's rear screws (parts/frame.scad)
+// hat → top plate bolts: on the plate (x ≥ seam_rear_x + 12, clear of the rear former seat),
+// clear of the lidar screws, the plug slot and the heatsink's nuts room
+hat_bolts = [[well_x[1] - 7, -38], [well_x[1] - 7, 38], [seam_rear_x + 16, -38], [seam_rear_x + 16, 38]];
+// plug-wire slot through the plate: the part of the connector slot over the plate, ahead of the rear former
+hat_wire_slot = [[max(lidar_xc + lidar_conn_slot[0][0], seam_rear_x + 13), lidar_xc + lidar_conn_slot[0][1]], lidar_conn_slot[1]];
+module lidar_hat() {
     difference() {
         union() {
-            // floor
             translate([well_x[0], -well_y, well_floor[0]]) cube([well_x[1] - well_x[0], 2 * well_y, well_floor[1] - well_floor[0]]);
-            // walls with a 45° chamfered rim
             difference() {
                 hull() {
                     translate([well_x[0], -well_y, well_floor[0]]) cube([well_x[1] - well_x[0], 2 * well_y, well_rim_z - well_floor[0] - 4]);
@@ -483,27 +484,26 @@ module lidar_well() {
                 }
                 translate([well_x[0] + well_wall, -well_y + well_wall, well_floor[1]]) cube([well_x[1] - well_x[0] - 2 * well_wall, 2 * (well_y - well_wall), 50]);
             }
-            // lidar bosses
             for (h = lidar_holes_deck) translate([h[0], h[1], well_floor[1] - eps]) cylinder(d = 7, h = lidar_mount_z - well_floor[1] + eps);
-            // pads over the beam bolts
-            for (y = well_bolt_y) translate([(beam_x[0] + beam_x[1]) / 2, y, well_floor[1] - eps]) cylinder(d = 9, h = 2);
         }
-        // bolts down into the beam (M3 × 12), heads in the floor pads
-        for (y = well_bolt_y) translate([(beam_x[0] + beam_x[1]) / 2, y, well_floor[0] - 1]) cylinder(d = m3_clear, h = 10);
-        // lidar M2.5 screws from below, nuts on top inside the bosses
+        // lidar M2.5 screws from below (fit before the hat goes on the lid), nuts on top in the bosses
         for (h = lidar_holes_deck) translate([h[0], h[1], well_floor[0] - 1]) {
             cylinder(d = m25_clear, h = 20);
             translate([0, 0, lidar_mount_z - well_floor[0] + 1 - m25_nut_h]) hex(m25_nut_af, m25_nut_h + 1);
+            translate([0, 0, 1 - 1.6]) cylinder(d = 5, h = 1.6 + 0.6);   // head recess (flush with the floor's underside)
         }
-        // motor boss + cable exit (the lidar cable leaves at the tail)
-        translate([lidar_xc + lidar_boss_x, 0, well_floor[0] - 1]) cylinder(d = lidar_boss_d + 3, h = 10);
-        // slot under the lidar's 7-pin connector (left edge, near the axis): the plug goes in
-        // from below through here, and its wires run forward over the beam notch into the body
+        // M3 bolts through the lid, heads counterbored in the floor
+        for (b = hat_bolts) translate([b[0], b[1], well_floor[0] - 1]) { cylinder(d = m3_clear, h = 10); translate([0, 0, 1 + 1]) cylinder(d = m3_cbore_d, h = 10); }
+        // the plug and its wires drop through here
         translate([lidar_xc + lidar_conn_slot[0][0], lidar_conn_slot[1][0], well_floor[0] - 1])
             cube([lidar_conn_slot[0][1] - lidar_conn_slot[0][0], lidar_conn_slot[1][1] - lidar_conn_slot[1][0], 10]);
-        // drain/vent slots in the floor
-        for (x = [lidar_xc - 20 : 10 : lidar_xc + 20]) translate([x - 1.5, -12, well_floor[0] - 1]) cube([3, lidar_conn_slot[1][0] - 2 + 12, 10]);   // stop 2 mm short of the connector slot
+        // drain slots
+        for (x = [lidar_xc - 20 : 10 : lidar_xc + 20]) translate([x - 1.5, -12, well_floor[0] - 1]) cube([3, lidar_conn_slot[1][0] - 2 + 12, 10]);
     }
+}
+module hat_plate_cuts() {   // in the top plate
+    for (b = hat_bolts) translate([b[0], b[1], sh_top_z - 10]) cylinder(d = m3_clear, h = 20);
+    translate([hat_wire_slot[0][0], hat_wire_slot[1][0], sh_top_z - 10]) cube([hat_wire_slot[0][1] - hat_wire_slot[0][0], hat_wire_slot[1][1] - hat_wire_slot[1][0], 20]);
 }
 
 // ================================================================ Kinect lite bracket (nose chin)
