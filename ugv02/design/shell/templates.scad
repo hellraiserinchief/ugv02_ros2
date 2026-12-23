@@ -22,7 +22,7 @@ TEMPLATE_INFO = [
     ["respeaker",   "respeaker_mount + respeaker_cover",       "ReSpeaker board outline + 3 holes; cover footprint"],
     ["speaker",     "speaker_pod_left/right, speaker_cup ×2",  "50 mm driver cut-out and 44.5 mm screw square"],
     ["fan",         "fan_bracket",                             "40 mm fan holes (32 mm apart)"],
-    ["bulkhead",    "rear_tower",                              "rear I/O from behind: switch, DC port, button, OLEDs, antennas"],
+    ["bulkhead",    "io_plate",                                "rear I/O from behind: switch, DC port, button, OLEDs, antennas"],
 ];
 TEMPLATES = [for (r = TEMPLATE_INFO) r[0]];
 show_scan = false;
@@ -112,7 +112,7 @@ module tpl(name) {
         scale_bar([10, 80]);
     }
     if (name == "bulkhead") {
-        xslice(rt_x0 + bulk_t / 2) rear_tower();
+        xslice(rt_x0 + bulk_t / 2) io_plate();
         label("rear I/O bulkhead, seen from behind", [-52, 84]);
         scale_bar([-52, 4]);
     }

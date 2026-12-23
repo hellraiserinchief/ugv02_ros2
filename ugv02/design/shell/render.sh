@@ -7,6 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 OPENSCAD=${OPENSCAD:-openscad}
 BED="175 155 165"   # 195 × 175 × 175 bed with a 1 cm margin (params.scad bed_use)
+BED_FULL="195 175 175"; FULL_BED_PARTS="floor_left floor_right"   # 193 long: test-fitted on the real bed without the margin
 PARTS=$(python3 -I -c 'import re,sys; s=open(sys.argv[1]).read(); print(" ".join(re.findall(r"\"([a-z_]+)\"", re.search(r"^PARTS = \[(.*?)\];", s, re.S|re.M).group(1))))' ugv02_shell.scad)
 
 views() {
@@ -47,8 +48,10 @@ case "${1:-all}" in
   templates) templates ;;
   all)   rm -f stl/*.stl   # no stale parts left behind from removed designs
          for p in $PARTS; do part "$p"; done
-         python3 -I ../tools/stl_bbox.py $BED stl/*.stl
+         python3 -I ../tools/stl_bbox.py $BED $(ls stl/*.stl | grep -vE "/($(echo $FULL_BED_PARTS | tr ' ' '|'))\.stl$")
+         python3 -I ../tools/stl_bbox.py $BED_FULL $(for f in $FULL_BED_PARTS; do echo stl/$f.stl; done)
          views
          templates ;;   # paper templates + PDF, so they never lag the STLs
-  *)     part "$1"; python3 -I ../tools/stl_bbox.py $BED "stl/$1.stl" ;;
+  *)     part "$1"; b=$BED; [[ " $FULL_BED_PARTS " == *" $1 "* ]] && b=$BED_FULL
+         python3 -I ../tools/stl_bbox.py $b "stl/$1.stl" ;;
 esac

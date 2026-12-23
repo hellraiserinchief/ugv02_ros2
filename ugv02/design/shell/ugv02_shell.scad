@@ -16,11 +16,11 @@ show_cables = true;       // coloured cable runs (see vitamins/cables.scad)
 check = false;            // true: show only vitamin ∩ (structure ∪ panels) collisions
 check_parts = false;      // true: show only structure ∩ panels (printed parts fighting each other)
 
-PARTS = ["front_frame_l", "front_frame_r", "rear_tower", "battery_hoop",
+PARTS = ["front_frame_l", "front_frame_r", "rear_tower", "io_plate", "battery_hoop",
          "speaker_pod_left", "speaker_pod_right", "speaker_cup",
          "respeaker_cover", "respeaker_mount", "fan_bracket", "lidar_hat", "light_bar", "kinect_bracket",
          "splice_strap", "deck_spacer",
-         "floor_left_r", "floor_left_f", "floor_right_r", "floor_right_f", "xsplice_strap",
+         "floor_left", "floor_right",
          "former_front_l", "former_front_r", "former_rear_l", "former_rear_r",
          "longeron_l", "longeron_r", "top_plate",
          "panel_lower_l", "panel_lower_r", "panel_upper_l", "panel_upper_r", "tpu_strips",
@@ -28,7 +28,7 @@ PARTS = ["front_frame_l", "front_frame_r", "rear_tower", "battery_hoop",
          "panel_rear_l", "panel_rear_r"];
 // panel_front_*_kinect and kinect_bracket are only for when the Kinect lite exists (with_kinect)
 // quantity of each printed part
-QTY = [["battery_hoop", 2], ["deck_spacer", 6], ["xsplice_strap", 2], ["speaker_cup", 2]];
+QTY = [["battery_hoop", 2], ["deck_spacer", 6], ["speaker_cup", 2]];
 
 C_SHELL = [0.22, 0.23, 0.25];
 C_FRAME = [0.55, 0.57, 0.6];
@@ -39,11 +39,11 @@ function ex(v) = v * explode;
 // ---------------------------------------------------------------- assembled poses
 module structure_parts() {
     color(C_FRAME) {
-        for (s = [-1, 1], pc = ["r", "f"]) translate(ex([pc == "f" ? 25 : -25, s * 40, 0])) render(convexity = 6) floor_piece(s, pc);
-        for (s = [-1, 1]) translate(ex([0, s * 40, -12])) render(convexity = 6) xsplice_strap(s);
+        for (s = [-1, 1]) translate(ex([0, s * 40, 0])) render(convexity = 6) floor_half(s);
         for (s = [-1, 1]) translate(ex([70, s * 20, 0])) render(convexity = 6) front_frame_half(s);
         translate(ex([0, 0, -12])) render(convexity = 6) splice_strap();
         translate(ex([-80, 0, 30])) render(convexity = 6) rear_tower();
+        translate(ex([-140, 0, 30])) render(convexity = 6) io_plate();
         for (x = hoop_xs) translate(ex([0, 0, 45])) translate([x, 0, 0]) render(convexity = 6) battery_hoop();
         translate(ex([0, 90, 35])) render(convexity = 6) speaker_pod(1);
         translate(ex([0, -90, 35])) render(convexity = 6) speaker_pod(-1);
@@ -115,16 +115,14 @@ module vitamins() {
 
 // ---------------------------------------------------------------- print orientation
 module print_part(p) {
-    if (p == "floor_left_r")  translate([0, 0, -floor_z0]) floor_piece(1, "r");
-    if (p == "floor_left_f")  translate([0, 0, -floor_z0]) floor_piece(1, "f");
-    if (p == "floor_right_r") translate([0, 0, -floor_z0]) floor_piece(-1, "r");
-    if (p == "floor_right_f") translate([0, 0, -floor_z0]) floor_piece(-1, "f");
-    if (p == "xsplice_strap") translate([0, 0, -(floor_z0 - 3)]) xsplice_strap();
+    if (p == "floor_left")  translate([0, 0, -floor_z0]) floor_half(1);    // 193 long: the full bed, inside the 1 cm margin rule's exception
+    if (p == "floor_right") translate([0, 0, -floor_z0]) floor_half(-1);
     if (p == "front_frame_l") translate([0, 0, -floor_z0]) front_frame_half(1);
     if (p == "front_frame_r") translate([0, 0, -floor_z0]) front_frame_half(-1);
     if (p == "splice_strap") translate([0, 0, -(floor_z0 - 3)]) splice_strap();
     if (p == "deck_spacer") deck_spacer();
     if (p == "rear_tower")  translate([0, 0, -floor_top]) rear_tower();
+    if (p == "io_plate")    translate([0, 0, -rt_x0]) rotate([0, -90, 0]) io_plate();   // outer face on the bed
     if (p == "battery_hoop") rotate([0, 90, 0]) translate([-hoop_w / 2, 0, 0]) battery_hoop();   // lies on its side
     if (p == "speaker_pod_left")  translate([0, 0, -floor_top]) speaker_pod(1);    // as installed: foot on the bed
     if (p == "speaker_pod_right") translate([0, 0, -floor_top]) speaker_pod(-1);

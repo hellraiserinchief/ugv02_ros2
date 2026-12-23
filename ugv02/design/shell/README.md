@@ -2,11 +2,11 @@
 
 This is an OpenSCAD model of everything that sits on the UGV02 deck. It has two layers:
 
-- **Bolted structure:** the floor, the TX2 towers, the rear tower (I/O bulkhead, lidar mast and E-stop), the battery hoops (which also carry the SSD), the speaker pods, the fan bracket, the lidar hat and the Kinect bracket.
+- **Bolted structure:** the floor, the TX2 towers, the rear tower (lidar mast and E-stop) with its screwed-on I/O plate, the battery hoops (which also carry the SSD), the speaker pods, the fan bracket, the lidar hat and the Kinect bracket.
 - **A printed frame with flat panels:** the body is a chamfered box. Each side has a near-vertical wall (tucked in 3° at the floor, so the rail bolts sit outside the skin), a 45° chamfer, a gently sloped lid shoulder and a flat lid; the nose and tail are flat vertical faces, and every edge round them is chamfered 45°. Between X −100 and 68 the cross-section is constant, so that stretch is flat 2.4 mm panels on a frame (two formers, two longerons, a top plate = the lid). The nose and tail are caps, two halves each.
 - **Character:** the nose face has a recessed dark **visor** (camera aperture, fan grille on the right, matching grille on the left) and a **status light bar** as the mouth. The lidar sits on a short **hat** on the lid, and the ReSpeaker sits flat in front of it. Ø10 × 2 mm magnet pairs (12 pairs, 24 magnets) hold the removable panels.
 
-All printed parts are PETG. Each fits a 195 × 175 × 175 bed **with a 1 cm margin on every side** (175 × 155 × 165), and `render.sh` enforces that.
+All printed parts are PETG. Each fits a 195 × 175 × 175 bed **with a 1 cm margin on every side** (175 × 155 × 165), and `render.sh` enforces that. The one exception is the two floor halves (193 × 114), which use the full bed.
 
 Two switches in `params.scad` (or `-D name=value`):
 - `hex_lighten = false` (default): solid parts. Set it to `true` for hex holes through the floor plates and the nose/tail caps (`hex_af` 12 mm across flats, `hex_web` 3 mm, `hex_border` 7 mm solid around edges, seams, magnets, hooks, screws and cut-outs). It's off by default because, with 3 mm walls, the extra perimeters around every hole make prints *slower* (see Slicing); it saves only about 5% filament.
@@ -54,7 +54,7 @@ openscad -D 'part="panel_lower_l"' ugv02_shell.scad          # one part, as it s
 ### OpenSCAD: export
 
 ```bash
-./render.sh                  # every STL into stl/, bed check (175 × 155 × 165), PNG views into renders/
+./render.sh                  # every STL into stl/, bed check (175 × 155 × 165; floor halves 195 × 175), PNG views into renders/
 ./render.sh panel_lower_l     # one part + its bed check
 ./render.sh views            # PNG views only
 
@@ -136,12 +136,12 @@ grep -E '^; estimated printing time|^; filament used \[mm\]' /tmp/panel_lower_l.
 # several parts on one plate: list them and add --merge; include supports in the estimate:
 $SS --export-gcode --load $CFG/printer/0.4mm-nozzle-UBL.ini --load $CFG/filament/PLA-1.75-0.95.ini \
   --load /tmp/iTopie-3mm-default-fast.ini --merge --support-material --support-material-auto \
-  -o /tmp/small_parts.gcode stl/deck_spacer.stl stl/xsplice_strap.stl stl/battery_hoop.stl
+  -o /tmp/small_parts.gcode stl/deck_spacer.stl stl/battery_hoop.stl
 ```
 
 The PLA profile has no density, so SuperSlicer reports 0 g. Weight ≈ length (mm) × 2.405 mm² × 1.24 g/cm³ ÷ 1000.
 
-**Chamfered box, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **38 h 02 m** (≈ 734 g), `-fast` **29 h 56 m** (≈ 734 g), `-fast-prototype` **26 h 02 m** (≈ 592 g). The per-part table below is from the angular design; the box's top plate (the whole lid) takes 2 h 01 m on `-fast`, the nose caps 1 h 48 m / 1 h 44 m, the tail caps 53 m / 44 m and the lidar hat 57 m.
+**Chamfered box, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **37 h 30 m** (≈ 719 g), `-fast` **29 h 14 m** (≈ 719 g), `-fast-prototype` **25 h 31 m** (≈ 582 g). The per-part table below is from the angular design; the box's top plate (the whole lid) takes 2 h 01 m on `-fast`, the nose caps 1 h 48 m / 1 h 44 m, the tail caps 53 m / 44 m and the lidar hat 57 m.
 
 The shell itself (frame, flat panels and caps) is about 13 h 45 m on `-fast`, against about 14 h 50 m for the previous 8 big panels. The removable side panels take 3 h 47 m in all, vs 7 h 45 m before. Per part on `-fast`:
 
@@ -184,7 +184,7 @@ The nose caps still need supports touching the build plate only, for the undercu
 | 126–136 | **Lidar hat**: a low turret on the rear of the lid, bolted through it (4 M3, nuts underneath). The lidar sits on its 4 bosses; its plug sits inside the turret and the wires go down through a slot. The tail overhangs the rear face by about 32 mm, like a cap's brim. **Lid, hat, lidar and ReSpeaker lift off as one unit** (4 countersunk screws, two of them beside the hat) |
 | 173 | RPLidar scan plane, clear of everything (ReSpeaker cover 141.5, antenna tips ≈ 145). Lidar top ≈ 186 |
 
-**Rear wall (I/O bulkhead, bolted and flush with the skin), seen from behind.** From the rover's left (+Y) to its right (−Y):
+**Rear wall (I/O plate, flush with the skin), seen from behind.** The plate (`io_plate`) is a separate flat part held to four pads on the rear tower by 4 countersunk M3 × 10 into captive nuts, so a new port only means reprinting the plate (about 40 min), not the tower. Pad screws sit at Y ±31, Z 19.5 and Y ±46, Z 69, clear of every port; edit `io_items` and reprint. From the rover's left (+Y) to its right (−Y):
 
 | Row | Left (+Y) ← → Right (−Y) |
 |---|---|
@@ -219,12 +219,12 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 
 | Part | Qty | Orientation in the STL | Supports |
 |---|---|---|---|
-| `floor_left_r`, `floor_left_f`, `floor_right_r`, `floor_right_f` | 1 each | flat, as installed | none |
-| `xsplice_strap` | 2 | flat | none (joins each floor half's two pieces underneath) |
+| `floor_left`, `floor_right` | 1 each | flat, as installed | none. 193 × 114 mm: the one exception to the 1 cm bed margin (about 1 mm spare at each end of the 195 mm X axis, test-fitted with a paper template), so watch the first layer at the ends |
 | `splice_strap` | 1 | flat | none (joins left and right underneath) |
 | `front_frame_l`, `front_frame_r` | 1 each | flat | none (two halves: the box nose is too wide for the bed in one piece) |
 | `deck_spacer` | 6 | upright | none (free-standing: 4 under the floor, 2 under the front frame, each screwed to the part above and standing on a hole-free spot of the deck) |
 | `rear_tower` | 1 | upright, as installed | small, under the E-stop plate's bottom edge |
+| `io_plate` | 1 | flat, outer face down | none |
 | `battery_hoop` | 2 | on its side | none |
 | `speaker_pod_left/right` | 1 + 1 | as installed (foot on the bed, plate 5° off vertical) | none |
 | `speaker_cup` | 2 | closed end on the bed (flange at the top) | none (sealed back box: protects the cone and magnet, keeps loose screws off the magnet, improves bass) |
@@ -252,13 +252,13 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | Item | Qty | Notes |
 |---|---|---|
 | Ø10 × 2 mm N35+ disc magnets | 24 (+ spares) | 12 in the frame flanges (N out), 12 in the panel bosses (S out). With `panel_magnets = false`: 12, plus 12 Ø10 × 1 steel discs |
-| M3 × 10 countersunk | 12 | top plate (4), nose caps (4), tail caps (4), into the formers |
+| M3 × 10 countersunk | 16 | top plate (4), nose caps (4), tail caps (4), into the formers; I/O plate → rear tower pads (4, nuts in the pads) |
 | M3 × 20 | 4 | longerons → formers (along X, from the cap side, into a pilot in the longeron boss) |
 | M3 × 10 countersunk | 6 | floor / front frame → free-standing deck spacers (self-tap into the spacer) |
 | M3 × 12 | 4 | former feet → floor (nuts under the floor) |
 | M3 × 8 + 20-series drop-in T-nuts | 6 | floor → rails (the rails have a 6.2 mm top slot) |
 | M3 × 12 | 4 | TX2 → towers (the PCB holes are Ø3.95). The fan-bracket corner uses M3 × 16 |
-| M3 × 10 | ~24 | floor splice (6), floor X-splices (8), rear tower → floor (4), front frame → floor (2), hoops → floor (4) |
+| M3 × 10 | ~16 | floor splice (6), rear tower → floor (4), front frame → floor (2), hoops → floor (4) |
 | M3 × 8 | ~10 | hub ears → floor (4), pods → floor (4), Kinect bracket → front frame (2) |
 | M3 × 12 | 8 | speakers: frame → pod plate → back-cup flange (self-tap into the cup) |
 | M3 × 4 | 4 | SSD bottom holes, up through the hoop bridges |
@@ -291,12 +291,13 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 ## Assembly order
 
 1. Glue the magnets: N side out in the frame flanges, S side out in the panel bosses (check each pair attracts). Press the M3 nuts into their traps.
-2. Join each floor half's two pieces with an **xsplice strap** underneath, bolt the halves to the rails with T-nuts, then join left and right with the **splice strap** underneath.
+2. Bolt the two floor halves to the rails with T-nuts, then join left and right with the **splice strap** underneath.
    - **Deck spacers (free-standing):** screw a spacer under the floor at each of its 4 countersunk holes (X −81, Y ±45 and X 47, Y ±65) and under each front-frame half (X 96, Y ±10), M3 × 10 countersunk from above. They just stand on the deck plate, on spots with no hole or slot; nothing is screwed into the rover, so with the rail bolts out the whole body lifts off. Fit them before the battery and hub, which sit over some of them.
    - Drop an M3 nut into each of the two pockets in the **front frame**'s tongue, slide the tongue into the floor rabbet (the floor's nut slots ride over the nuts) and bolt down through the floor.
 3. **Rover I/O relocation:**
    - Unscrew the stock switch, charge port, OLED and antenna from the deck. Pass them up out of the chassis through the deck's display cut-out and the rear floor hole right behind it, into the bulkhead.
-   - Bolt the **rear tower** (4 × M3) and mount the I/O items, the E-stop and the button.
+   - Bolt the **rear tower** (4 × M3) and fit the E-stop. Drop M3 nuts into the 4 pad pockets (top pads from above, bottom pads from the inboard side).
+   - Mount the switch, charge port, button, OLEDs and antennas on the **I/O plate** on the bench, then screw the plate to the pads (4 × M3 × 10 countersunk from outside).
 4. Run the under-floor cables (see below) **before** anything else goes on the floor. That includes the ESP32 USB through the driver-board access hole.
 5. Bolt the hub to the right floor with the amp on its lid. Put the **battery hoops** over the LiFePO4, then screw the SSD to the hoop bridges. Fit the buck, the **Kinect bracket** and the **speaker pods**.
 6. Fit the **TX2 carrier** on the towers (4 × M3 × 12; the front-right corner also clamps the **fan bracket**). Connect the right-angle DC plug and the down-angle USB.
