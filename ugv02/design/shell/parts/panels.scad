@@ -229,7 +229,7 @@ module panel(name, kinect = with_kinect) {   // the nose and tail caps
                 stair_up(up) translate([-RR, -RR, floor_top + lip_h + 0.5 - 2 * RR]) cube(2 * RR);
                 cap_tabs_clearance(which);
                 if (which == "front")   // the E-stop body hangs right under the seam rib
-                    stair_up(up) translate([estop_c[0] - 17, estop_c[1] - 17, estop_c[2] - 40]) cube([34, 34, 40 - skin - fit]);
+                    stair_up(up) translate([estop_c[0] - estop_body[0] / 2 - 1, estop_c[1] - estop_body[1] / 2 - 1, estop_c[2] - 45]) cube([estop_body[0] + 2, estop_body[1] + 2, 45 - skin - fit]);
                 if (which == "front")   // the TX2 PCB's right edge runs under the seam rib
                     stair_up(up) translate([prism_x[1] - 10, -RR, tx2_pcb_z - 1.5]) cube([20, RR + tx2_cy - tx2_board / 2 + 3, pcb_t + 4]);
                 if (which == "front")   // the fan bracket's plate sits right behind the seam

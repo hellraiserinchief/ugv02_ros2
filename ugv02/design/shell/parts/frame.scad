@@ -301,7 +301,7 @@ module cap_tabs_keepout(which) {   // the former tabs (and the E-stop shelf) gro
 estop_shelf_z = sh_top_z - skin - fit;   // shelf top
 module estop_shelf() {
     y0 = rib_t + fit + 0.5;   // clear of the nose caps' centre seam rib
-    yg = estop_c[1] - 16 - 1.5 - 3;   // gusset just inboard of the switch body
+    yg = estop_c[1] - estop_body[1] / 2 - 1.5 - 3;   // gusset just inboard of the switch body
     intersection() {
         union() {
             translate([prism_x[1] - former_t, y0, estop_shelf_z - estop_shelf_t]) cube([estop_c[0] + 18 - (prism_x[1] - former_t), estop_c[1] + 22 - y0, estop_shelf_t]);

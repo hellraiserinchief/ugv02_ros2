@@ -27,8 +27,9 @@ well_rim_z = lidar_mount_z - 1;                     // turret walls stop just un
 // goes through the left nose cap's top flat into a shelf on the front former (left half),
 // so a slap loads the frame, not the cap. Body (32 square, 30 deep) hangs ahead of the
 // former, above the TX2's front edge and left of the camera.
-estop_c  = [85, 34, sh_top_z];          // centre of the cap's outer face (head points +Z); Y clear of the cap's top screw tab (Y 3…17)
+estop_c  = [85, 36, sh_top_z];          // centre of the cap's outer face (head points +Z); Y clear of the cap's top screw tab (Y 3…17)
 estop_shelf_t = 3;
+// (body 32 along X, 35 along Y: X is the tight way, between the front former and the nose chamfer)
 mast_x   = [-95.6, -89];                 // mast legs X span (just behind the TX2 rear edge)
 beam_x   = [-98, -93];                    // top beam X span
 beam_top = sh_top_z - (skin + fit) - 8 - 0.5;   // under the rear former band; ties the legs
@@ -55,11 +56,12 @@ rail_bolts_x = [-55, 0, 55];
 deck_feet = [[-81, 45], [-81, -45], [47, 65], [47, -65]];
 
 io_items = [ // [type, Y, Z] on the rear bulkhead (Y as seen in deck frame)
-    ["oled096", 19, 60], ["oled091", -14, 66],   // the 0.91" PCB is 38 wide: clear of the side web at Y −33.5
-    ["switch", 20, 30], ["dc", 4, 30], ["button", -14, 30],
+    ["oled130", 22, 58], ["oled091", -22, 46],   // TX2 1.3" (left), rover 0.91" (right, lower)
+    ["switch", 20, 30], ["dc", 4, 30], ["button12", -14, 30],
     // antennas low on the bulkhead so the upright whips stay below the lidar scan plane
-    ["rpsma", 46, 26], ["rpsma", -46, 26], ["sma", 46, 46]];
-bulk_y = 52;  bulk_z = [floor_top, 76];  bulk_t = 4;
+    ["rpsma", 58, 26], ["rpsma", -58, 26], ["sma", -60, 42]];
+bulk_y = 66;  bulk_z = [floor_top, 76];  bulk_t = 4;   // the I/O plate, ±bulk_y wide
+rt_foot_y = 52;   // the rear tower's foot stays narrower: the battery leads park at Y 55…72
 
 // The speaker sits on the lower chine facet, which runs from (base_w, base) to (chine_w, chine)
 spk_ang = atan2(sh_chine_w - sh_base_w, sh_chine_z - sh_base_z);   // lean from vertical
@@ -292,21 +294,23 @@ rt_x0 = sh_tail_x;                 // I/O plate outer face
 rt_screw_x = [-103, -91];          // rear tower foot → floor screws (Y ±46)
 io_pad_t = 7;                      // tower pads behind the plate
 // I/O plate screws [Y, Z]: clear of every port and of its nut / module behind the plate
-io_plate_screws = [for (s = [-1, 1]) each [[s * 31, 19.5], [s * 46, 69]]];
+io_plate_screws = [for (s = [-1, 1]) each [[s * 31, 19.5], [s * 59, 68]]];
+io_web_y = [52, 55];   // where the diagonal webs meet the plate (outboard of both OLED boards)
+io_web_z0 = 50;        // ...from this height up: the rover's SMA antenna sits under the right one
 module io_cut(t, h = 20) {         // panel cut-outs, drilled along +X from the outer face
     if (t == "switch")  rotate([0, 90, 0]) cylinder(d = deck_io[0][1], h = h, center = true);
     if (t == "dc")      rotate([0, 90, 0]) cylinder(d = deck_io[1][1], h = h, center = true);
     if (t == "sma")     rotate([0, 90, 0]) cylinder(d = 6.6, h = h, center = true);
     if (t == "rpsma")   rotate([0, 90, 0]) cylinder(d = rpsma_hole, h = h, center = true);
-    if (t == "button")  rotate([0, 90, 0]) cylinder(d = btn16_hole, h = h, center = true);
-    if (t == "oled096") {
+    if (t == "button12") rotate([0, 90, 0]) cylinder(d = btn12_hole, h = h, center = true);
+    if (t == "oled130") {
         cube([h, oled_window[0], oled_window[1]], center = true);
         for (y = [-1, 1], z = [-1, 1]) translate([0, y * oled_holes[0] / 2, z * oled_holes[1] / 2])
             rotate([0, 90, 0]) cylinder(d = 2.5, h = h, center = true);
     }
     if (t == "oled091") {
-        cube([h, 26, 8], center = true);
-        for (y = [-1, 1]) translate([0, y * 16, 0]) rotate([0, 90, 0]) cylinder(d = 2.2, h = h, center = true);
+        cube([h, oled091_window[0], oled091_window[1]], center = true);
+        for (y = [-1, 1]) translate([0, y * deck_oled_holes_dy / 2, 0]) rotate([0, 90, 0]) cylinder(d = 3.2, h = h, center = true);
     }
 }
 
@@ -321,15 +325,22 @@ module io_plate() {
         }
     }
 }
-module io_pads() {   // behind the plate: low pads on the foot, high pads hung off the side webs at 45°
+module io_pads() {   // behind the plate: low pads on the foot, high pads on the diagonal webs' ends
     x0 = rt_x0 + bulk_t + fit;
     for (s = [-1, 1]) {
         translate([x0, s > 0 ? 28.5 : -40, floor_top]) cube([io_pad_t, 11.5, 25 - floor_top]);
-        hull() {
-            translate([x0, s > 0 ? mast_y - 4.5 : -mast_y + 1.5, 46]) cube([io_pad_t, 3, bulk_z[1] - 46]);
-            translate([x0, s > 0 ? mast_y - 4.5 : -bulk_y, 61]) cube([io_pad_t, bulk_y - mast_y + 4.5, bulk_z[1] - 61]);
+        mirror([0, s > 0 ? 0 : 1, 0]) hull() {   // grows out of the web end at 45°
+            translate([x0, io_web_y[0], io_web_z0]) cube([io_pad_t, io_web_y[1] - io_web_y[0], bulk_z[1] - io_web_z0]);
+            translate([x0, io_web_y[0], 61]) cube([io_pad_t, bulk_y - 2 - io_web_y[0], bulk_z[1] - 61]);
         }
     }
+}
+// diagonal webs (plan view): from each mast leg's outer face out to the plate's edge, so the
+// OLED boards behind the plate have the middle to themselves. They start 50 up at the plate
+// and slope down to the foot at the leg (steeper than 45°: no support).
+module io_webs() for (s = [-1, 1]) mirror([0, s > 0 ? 0 : 1, 0]) hull() {
+    translate([mast_x[0], mast_y + 1.5, floor_top]) cube([0.01, 3, bulk_z[1] - floor_top]);
+    translate([rt_x0 + bulk_t + fit, io_web_y[0], io_web_z0]) cube([0.01, io_web_y[1] - io_web_y[0], bulk_z[1] - io_web_z0]);
 }
 module io_pad_nuts() {   // M3 along X; nut pockets open upward (high pads) or inboard (low pads)
     for (p = io_plate_screws) translate([rt_x0 + bulk_t + fit + 2.5, p[0], p[1]]) {
@@ -348,24 +359,15 @@ module rear_tower() {
             io_pads();
             // foot on the floor
             intersection() {   // stays inside the floor lip at the tail chamfers
-                translate([x0, -bulk_y, floor_top]) cube([mast_x[1] + 3 - x0, 2 * bulk_y, 4]);
+                translate([x0, -rt_foot_y, floor_top]) cube([mast_x[1] + 3 - x0, 2 * rt_foot_y, 4]);
                 shell_inset(skin + fit + lip_w + 0.3);
             }
-            // side webs (I/O plate ↔ mast)
-            for (s = [-1, 1]) translate([x0, s > 0 ? mast_y - 4.5 : -mast_y + 1.5, floor_top])
-                cube([mast_x[1] - x0, 3, bulk_z[1] - floor_top]);
+            io_webs();
             // mast legs
             for (s = [-1, 1]) translate([mast_x[0], s * mast_y - 4.5, floor_top])
                 cube([mast_x[1] - mast_x[0], 9, beam_z[1] - floor_top]);
             // top beam
             translate([beam_x[0], -mast_y - 4.5, beam_z[0]]) cube([beam_x[1] - beam_x[0], 2 * mast_y + 9, beam_z[1] - beam_z[0]]);
-            // leg gussets back to the bulkhead
-            for (s = [-1, 1]) translate([0, s * mast_y - 1.5, 0])
-                hull() {
-                    translate([x0, 0, bulk_z[1] - 1]) cube([0.01, 3, 1]);
-                    translate([mast_x[0], 0, bulk_z[1] + 22]) cube([0.01, 3, 1]);
-                    translate([mast_x[0], 0, bulk_z[1] - 1]) cube([0.01, 3, 1]);
-                }
         }
         io_pad_nuts();
         // foot screws to the floor

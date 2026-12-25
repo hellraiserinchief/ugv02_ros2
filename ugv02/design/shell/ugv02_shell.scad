@@ -104,11 +104,12 @@ module vitamins() {
     translate(ex([60, 0, 250])) translate(estop_c) estop22();
     translate(ex([-140, 0, 30])) {
         for (it = io_items) translate([sh_tail_x, it[1], it[2]]) rotate([0, -90, 0]) {
-            if (it[0] == "button") button16();
+            if (it[0] == "button12") button12();
             // whips swivelled up and 15° outboard so they clear the lidar well's tail; tips stay below the scan plane
             if (it[0] == "rpsma") rpsma(105, sign(it[1]) * 15);
-            if (it[0] == "sma") rpsma(80, sign(it[1]) * 15);
-            if (it[0] == "oled096") translate([0, 0, -bulk_t - 1.6]) oled096();
+            if (it[0] == "sma") rpsma(80, sign(it[1]) * 30);   // splayed further than the TX2 whip just inboard of it
+            if (it[0] == "oled130") translate([0, 0, -bulk_t - 1.6]) oled130();
+            if (it[0] == "oled091") translate([0, 0, -bulk_t - 1.6]) rotate(90) oled091();
         }
     }
 }

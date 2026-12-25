@@ -184,13 +184,13 @@ The nose caps still need supports touching the build plate only, for the undercu
 | 126–136 | **Lidar hat**: a low turret on the rear of the lid, bolted through it (4 M3, nuts underneath). The lidar sits on its 4 bosses; its plug sits inside the turret and the wires go down through a slot. The tail overhangs the rear face by about 32 mm, like a cap's brim. **Lid, hat, lidar and ReSpeaker lift off as one unit** (4 countersunk screws, two of them beside the hat) |
 | 173 | RPLidar scan plane, clear of everything (ReSpeaker cover 141.5, antenna tips ≈ 145). Lidar top ≈ 186 |
 
-**Rear wall (I/O plate, flush with the skin), seen from behind.** The plate (`io_plate`) is a separate flat part held to four pads on the rear tower by 4 countersunk M3 × 10 into captive nuts, so a new port only means reprinting the plate (about 40 min), not the tower. Pad screws sit at Y ±31, Z 19.5 and Y ±46, Z 69, clear of every port; edit `io_items` and reprint. From the rover's left (+Y) to its right (−Y):
+**Rear wall (I/O plate, flush with the skin), seen from behind.** The plate (`io_plate`) is a separate flat part held to four pads on the rear tower by 4 countersunk M3 × 10 into captive nuts, so a new port only means reprinting the plate (about 40 min), not the tower. The plate is 132 × 62 mm (Y ±66). Its screws sit at Y ±31, Z 19.5 and Y ±59, Z 68, clear of every port; the tower's webs run diagonally out to the plate's edges so the two OLED boards have the middle to themselves. Edit `io_items` and reprint. From the rover's left (+Y) to its right (−Y):
 
 | Row | Left (+Y) ← → Right (−Y) |
 |---|---|
-| Top | TX2 0.96" OLED · rover 0.91" OLED |
-| Middle | rover SMA antenna (far left) |
-| Bottom | TX2 RP-SMA (far left) · rover power switch · DC charge port · TX2 power button · TX2 RP-SMA (far right) |
+| Top | TX2 1.3" OLED (left) |
+| Middle | rover 0.91" OLED (right) · rover SMA antenna (far right) |
+| Bottom | TX2 RP-SMA (far left) · rover power switch · DC charge port · TX2 power button (12 mm) · TX2 RP-SMA (far right) |
 
 The antennas sit low so the whips, swivelled up and 15° outboard, stay below the lidar scan plane and clear the hat's brim. The 22 mm E-stop is not on the rear: it sits **on top of the nose**, head up (X 85, Y +34), so you can slap it from the front, either side or above. Its bushing goes through the left nose cap's top and a shelf cantilevered off the front former, so a slap loads the frame, not the cap. The head tops out at about Z 156, below the lidar scan plane.
 
@@ -267,9 +267,9 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | M2 × 20 + nut | 3 | ReSpeaker cover → board → mount ring → top plate, nut underneath |
 | M2 × 6 self-tap | 2 | amp |
 | M3 hex nuts | ~45 | |
-| 22 mm E-stop, **one** NC contact block | 1 | ≤ 30 mm deep behind the panel, ≤ 32 mm square body; the bushing must clamp about 5.7 mm (cap skin + shelf). The body hangs above the TX2's front edge |
-| 16 mm momentary button | 1 | TX2 power, in parallel with S4 |
-| 0.96" I²C OLED (SSD1306) | 1 | TX2 status |
+| 22 mm E-stop, **one** NC contact block | 1 | contact box 32 × 35 × 35 deep (measured; the 32 side runs fore-aft, with about 1 mm to spare), Ø40 head; the bushing must clamp about 5.7 mm (cap skin + shelf). The body hangs above the TX2's front edge (bottom at Z 85) |
+| 12 mm momentary button | 1 | TX2 power, in parallel with S4 (Ø12.2 hole; ≤ Ø15, ≤ 22 deep behind the plate) |
+| 1.3" I²C OLED (SH1106/SSD1306) | 1 | TX2 status. Holes 30 × 27.5 (measured); board ≈ 35.5 × 33.5 and a centred 30.5 × 15.5 window assumed |
 | 40 × 40 × 10 mm 5 V fan | 1 | front intake behind the nose-cap grille, blows back over the carrier |
 | Kinect v1 (Xbox 360), stripped | 1 | tilt motor and base removed; strapped to the bracket shelf with velcro through its slots |
 | 3.3 V and 1.8 V regulator boards (LDO or mini buck, ≥ 0.5 A each) | 1 + 1 | Kinect lite power: the stripped board needs 5 V (from the buck), 3.3 V and 1.8 V. They sit on the Kinect bracket shelf |
@@ -289,6 +289,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | RP-SMA bulkhead ↔ RP-SMA pigtail, ~30 cm | 2 | TX2 Wi-Fi from the carrier's antenna bracket (left edge) to the rear bulkhead (one crosses to the right hole) |
 | SMA bulkhead pigtail, 15 cm | 1 | rover antenna, if its lead won't reach |
 | 4-wire Dupont extension, 10–15 cm | 1–2 | rover OLED; TX2 OLED from J21 |
+| Rover 0.91" OLED (stock, moved from the deck) | 1 | board 46 × 14, 2 screws 40 apart (measured) |
 | Short USB extension (male/female) | 1 | ReSpeaker on the removable top plate |
 | SATA data + power cable, 20 cm | 1 | (from the BOM) |
 | Zip ties (2.5 mm) | ~20 | floor and mast-leg tie slots |

@@ -54,19 +54,19 @@ fan40_holes = [for (x = [-16, 16], y = [-16, 16]) [x, y]];
 // 22 mm E-stop: Ø40 mushroom head, 30 above the panel, ~50 body below.
 // Origin: panel outer face, +Z outward.
 estop_hole = 22.5;
-estop_depth = 30;   // one NC contact block; two stacked blocks are ~45 and won't clear the heatsink
+estop_body = [32, 35, 35];   // measured: contact box X × Y × depth below the bushing (one NC block)
 module estop22() {
     color("red") translate([0, 0, 8]) cylinder(d = 40, h = 22);
     color("yellow") cylinder(d = 32, h = 8);
     color("silver") translate([0, 0, -6]) cylinder(d = 22, h = 6);              // threaded bushing
-    color([0.2, 0.2, 0.2]) translate([-16, -16, -6 - estop_depth]) cube([32, 32, estop_depth]);
+    color([0.2, 0.2, 0.2]) translate([-estop_body[0] / 2, -estop_body[1] / 2, -6 - estop_body[2]]) cube(estop_body);
 }
 
-// 16 mm momentary panel button. Origin: panel outer face.
-btn16_hole = 16.2;
-module button16() {
-    color("silver") cylinder(d = 18, h = 2);
-    color([0.2, 0.2, 0.2]) translate([0, 0, -25]) cylinder(d = 16, h = 25);
+// 12 mm momentary panel button (TX2 power). Origin: panel outer face. EST: Ø14 bezel,
+// Ø12 threaded body ~22 deep, Ø15 nut behind the 4 mm plate
+btn12_hole = 12.2;
+module button12() {
+    color("silver") { cylinder(d = 14, h = 2); translate([0, 0, -22]) cylinder(d = 12, h = 22); translate([0, 0, -4 - 3]) cylinder(d = 15, h = 3); }
 }
 
 // RP-SMA bulkhead (1/4-36 UNS thread)
@@ -81,10 +81,15 @@ module rpsma(len = 105, lean = 0) {   // lean: whip tilt toward local ±Y (deg)
 // 0.96"/1.3" I²C OLED module: PCB 27.3 × 27.8 (0.96") with holes on a 23.3 × 23.8
 // pattern; visible area 22 × 11 for the 0.96" and 30 × 15 for the 1.3".
 // Origin: PCB front centre, glass facing +Z.
-oled_pcb = [27.3, 27.8]; oled_holes = [23.3, 23.8]; oled_window = [24, 13];
-module oled096() {
+// TX2 status OLED: 1.3" I²C module, holes 30 × 27.5 (measured); PCB EST 35.5 × 33.5,
+// active area ≈ 29.4 × 14.7 (centred: check yours, some glasses sit off-centre)
+oled_pcb = [35.5, 33.5]; oled_holes = [30, 27.5]; oled_window = [30.5, 15.5];
+// Rover's own 0.91" OLED (Waveshare): board 46 × 14, holes 40 apart (both measured)
+oled091_pcb = [46, 14]; oled091_window = [26, 8];
+module oled091() color([0, 0.3, 0.6]) translate([-oled091_pcb[0] / 2, -oled091_pcb[1] / 2, -1.6]) cube([oled091_pcb[0], oled091_pcb[1], 1.6]);
+module oled130() {
     color([0, 0.3, 0.6]) translate([-oled_pcb[0] / 2, -oled_pcb[1] / 2, -1.6]) cube([oled_pcb[0], oled_pcb[1], 1.6]);
-    color("black") translate([-13, -7, 0]) cube([26, 14, 1.5]);
+    color("black") translate([-15, -7.5, 0]) cube([30, 15, 1.5]);
 }
 
 // Buck converter (XL4015-sized board): 51 × 26 × 14
