@@ -141,7 +141,7 @@ $SS --export-gcode --load $CFG/printer/0.4mm-nozzle-UBL.ini --load $CFG/filament
 
 The PLA profile has no density, so SuperSlicer reports 0 g. Weight ≈ length (mm) × 2.405 mm² × 1.24 g/cm³ ÷ 1000.
 
-**Chamfered box, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **37 h 30 m** (≈ 719 g), `-fast` **29 h 14 m** (≈ 719 g), `-fast-prototype` **25 h 31 m** (≈ 582 g). The per-part table below is from the angular design; the box's top plate (the whole lid) takes 2 h 01 m on `-fast`, the nose caps 1 h 48 m / 1 h 44 m, the tail caps 53 m / 44 m and the lidar hat 57 m.
+**Chamfered box, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **37 h 27 m** (≈ 717 g), `-fast` **29 h 11 m** (≈ 717 g), `-fast-prototype` **25 h 28 m** (≈ 580 g). The per-part table below is from the angular design; the box's top plate (the whole lid) takes 2 h 01 m on `-fast`, the nose caps 1 h 48 m / 1 h 44 m, the tail caps 53 m / 44 m and the lidar hat 57 m.
 
 The shell itself (frame, flat panels and caps) is about 13 h 45 m on `-fast`, against about 14 h 50 m for the previous 8 big panels. The removable side panels take 3 h 47 m in all, vs 7 h 45 m before. Per part on `-fast`:
 
@@ -388,5 +388,5 @@ The usual INA219 0.1 Ω shunt tops out around 3.2 A, so a **0.05 Ω shunt** (6.4
 
 - The TX2 dev-kit carrier is 170 × 170 mm and its I/O plugs come out of its left edge, so the body is wide: about 234 × 202 mm in plan, plus the Kinect bar (±115) and the lidar tail. The box (this branch) is lower again: lid 126 (the angular body's plateau was 140), scan plane 173 (164.6 with the sunken well), lidar top about 186 above the deck.
 - With `hex_lighten=true`, each panel takes about 3–4 minutes to render in OpenSCAD 2021 (CGAL); `assembled_iso_hex.png` shows that look. A newer OpenSCAD with the manifold backend is much faster.
-- The camera window is a 56 × 36° FOV pyramid from a lens about 43 mm behind the nose skin. Shrink `cam_hfov` / `cam_vfov` if you want a smaller hole.
+- The camera window is a 56 × 36° FOV pyramid from a lens about 46 mm behind the nose skin, open over its full height (its bottom edge follows the cone, about 74 above the deck), so the floor ahead is in view; ray-checked clear of every printed part. With the Kinect fitted, the bar's top fills the bottom ~6° of the image. Change `cam_hfov` / `cam_vfov` if the real lens differs.
 - The top plate carries the ReSpeaker, so its USB and audio need a service loop or an inline joint.

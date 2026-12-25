@@ -13,24 +13,27 @@ module rs_frame() translate(rs_C) rotate(rs_yaw) children();
 cam_hfov = 56;  cam_vfov = 36;        // camera window cone (deg); widen if the image vignettes
 
 // ---------------------------------------------------------------- cut-outs
-// FOV pyramid from the lens forward, clipped just above the PCB plane (the board blocks
-// below it). The clip rises 50° outward through the skin, so its edge isn't a flat ceiling
+// FOV pyramid from the lens forward, clipped below by a plane that rises 50° outward through the skin, so its edge isn't a flat ceiling
 // when the nose cap prints upside down, and it stays clear of the Kinect chin slot below.
 cam_clip_x = ray_to_margin(tx2_lens, [1, 0, 0], 0)[0];   // where the lens axis meets the outer skin
+// Low enough that the whole cone (down to −vfov/2) passes the skin's inner face; the
+// cone itself then sets the window's bottom edge (z ≈ 73.6, clear of the light bar).
+cam_clip_z = tx2_top_z - 3;
 module camera_window() {
     L = 160; h = L * tan(cam_hfov / 2); v = L * tan(cam_vfov / 2);
     intersection() {
-    translate([cam_clip_x, 0, tx2_top_z + 10]) rotate([0, 50, 0]) translate([-RR, -RR, 0]) cube(2 * RR);
+    translate([cam_clip_x, 0, cam_clip_z]) rotate([0, 50, 0]) translate([-RR, -RR, 0]) cube(2 * RR);
     translate(tx2_lens) polyhedron(
         points = [[0, 0, 0], [L, -h, -v], [L, h, -v], [L, h, v], [L, -h, v]],
         faces = [[0, 2, 1], [0, 3, 2], [0, 4, 3], [0, 1, 4], [1, 2, 3, 4]]);
     }
 }
 // Everything behind the camera opening, out to rib depth: the window cone narrows
-// toward the lens, so on its own it leaves seam ribs hanging inside the hole. The
-// tunnel rises 45° as it goes in, so its floor is no flat ceiling on the upside-down cap.
+// toward the lens, so on its own it leaves seam ribs hanging inside the hole (and in
+// the lower part of the view). The tunnel runs straight in (the cap prints face-down,
+// so its walls are vertical in print).
 module camera_tunnel() {
-    hull() for (d = [0, skin + rib_depth + 3]) translate([-d, 0, d]) intersection() { camera_window(); shell_skin(); }
+    hull() for (d = [0, skin + rib_depth + 3]) translate([-d, 0, 0]) intersection() { camera_window(); shell_skin(); }
 }
 // ---------------------------------------------------------------- face
 // The nose face: a dark visor recessed 4 mm into the flat front, with 45° walls (they
