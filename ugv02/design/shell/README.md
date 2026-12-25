@@ -141,7 +141,7 @@ $SS --export-gcode --load $CFG/printer/0.4mm-nozzle-UBL.ini --load $CFG/filament
 
 The PLA profile has no density, so SuperSlicer reports 0 g. Weight ≈ length (mm) × 2.405 mm² × 1.24 g/cm³ ÷ 1000.
 
-**Chamfered box, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **37 h 39 m** (≈ 720 g), `-fast` **29 h 20 m** (≈ 720 g), `-fast-prototype` **25 h 41 m** (≈ 586 g). The per-part table below is from the angular design; the box's top plate (the whole lid) takes 2 h 01 m on `-fast`, the nose caps 1 h 48 m / 1 h 44 m, the tail caps 53 m / 44 m and the lidar hat 57 m.
+**Chamfered box, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **37 h 28 m** (≈ 718 g), `-fast` **29 h 12 m** (≈ 718 g), `-fast-prototype` **25 h 36 m** (≈ 584 g). The per-part table below is from the angular design; the box's top plate (the whole lid) takes 2 h 01 m on `-fast`, the nose caps 1 h 48 m / 1 h 44 m, the tail caps 53 m / 44 m and the lidar hat 57 m.
 
 The shell itself (frame, flat panels and caps) is about 13 h 45 m on `-fast`, against about 14 h 50 m for the previous 8 big panels. The removable side panels take 3 h 47 m in all, vs 7 h 45 m before. Per part on `-fast`:
 
@@ -170,17 +170,17 @@ The nose caps still need supports touching the build plate only, for the undercu
 | 10–14 | **Floor**: four pieces (left/right × rear/front of X −12), bolted to the rail slots with M3 drop-in T-nuts and joined by straps underneath (one along Y = 0, one across each X −12 joint). Hex-lightened when `hex_lighten` is on. **Front frame** under the nose |
 | 10–14 | **Driver-board access hole** in the floor (X 33…70, Y ±30). It sits over the deck cut-out where the ESP32 board's two USB-C ports (ESP32 and LIDAR) face forward. Cables drop into the raceway here; lift the battery (2 hoops, 4 screws) to reach the board |
 | 14–59 | LiFePO4 155 × 75 × 45, lying flat, left of centre (X −85…70, Y −15…60) |
-| 14–42 | USB-HUB-4U flat on the right floor (X −9…77, Y −75…−27). The four A ports face the right wall: use right-angle plugs. The USB-B/DC input faces the battery. The PAM8403 amp sits on the hub's lid |
+| 14–42 | USB-HUB-4U flat on the right floor (X −22…65, Y −75…−27). The four A ports face the right wall with about 10 mm to spare, and the input faces the battery with about 13 mm: every plug here is a DIY 90° plug (see below). Turning the hub doesn't help: with its ports facing fore/aft it needs 86 mm across, and there are only about 75 mm between the battery and the wall. The PAM8403 amp sits on the hub's lid |
 | 14–76 | Speaker pods on the side walls (left X −10, right X −45 behind the hub). Buck converter on the front frame in the nose |
 | 42–76 | **Kinect lite** bar across the nose as a chin (X 100…140, ±115 wide), on a bolted bracket off the front frame. With it fitted, the Kinect bar takes the mouth's place and the light bar is left out |
 | 60–66 | **Status light bar** (mouth) across the face, Y ±45: a clear/natural PETG diffuser (`light_bar`) glued into the slot, holding a 10 mm WS2812B strip |
 | 62.5–69.5 | 2.5" SSD flat on the two battery-hoop bridges |
-| 72 | **Jetson TX2 carrier PCB** on 4 printed towers at its mini-ITX holes. It isn't rotated: the camera (E3326, flat on J22, sensor beside J26) looks forward at z 88.6, and the I/O edge (DC jack at the front-left corner, USB3, antennas) faces the rover's **left**. The board is shifted 4 mm right so right-angle plugs fit inside the left wall |
-| 14–100 | Side walls, ±96 at the floor leaning out to ±101 (the rail T-nut bolts at ±101.5 stay outside the skin): room for the right-angle plugs on the TX2's left edge. The flat nose face is at X 116, the flat tail face at X −118; the four vertical corners are chamfered 18 mm |
+| 72 | **Jetson TX2 carrier PCB** on 4 printed towers at its mini-ITX holes. It isn't rotated: the camera (E3326, flat on J22, sensor beside J26) looks forward at z 88.6, and the I/O edge (DC jack at the front-left corner, USB3, antennas) faces the rover's **left**. The board is shifted 8 mm right, so the DIY 90° plugs on its left edge have about 20 mm to the inside of the left wall (the rear-left tower against the battery's corner stops it going further). Its right edge runs under a notch in the front cap's seam rib |
+| 14–100 | Side walls, ±96 at the floor leaning out to ±101 (the rail T-nut bolts at ±101.5 stay outside the skin): room for the 90° plugs on the TX2's left edge. The flat nose face is at X 116, the flat tail face at X −118; the four vertical corners are chamfered 18 mm |
 | 80–104 | **Visor**, recessed 4 mm into the nose face with 45° walls (Y ±66): camera aperture (lens at z 88.6), fan grille on the right, matching grille on the left |
 | 100–116 | 45° chamfer (the longerons) |
 | 116–126 | Lid shoulder, sloped about 17° (the upper panels), up to the flat lid (Y ±52) |
-| 126 | **Lid** (the top plate, 7.4 mm over the TX2 heatsink). The **ReSpeaker** lies flat on it in front of the hat, on a 3 mm printed ring (`respeaker_mount`) under its grille cover. The 3 M2 screws clamp cover, board, ring and lid (nuts underneath). Its plug edge faces right (−Y); down-angle plugs drop through a slot in the lid, ahead of the heatsink. Cover top ≈ z 141.5 |
+| 126 | **Lid** (the top plate, 7.4 mm over the TX2 heatsink). The **ReSpeaker** lies flat on it in front of the hat, on a 3 mm printed ring (`respeaker_mount`) under its grille cover. The 3 M2 screws clamp cover, board, ring and lid (nuts underneath). Its plug edge faces right (−Y); 90° plugs drop through a slot in the lid, ahead of the heatsink. Cover top ≈ z 141.5 |
 | 126–136 | **Lidar hat**: a low turret on the rear of the lid, bolted through it (4 M3, nuts underneath). The lidar sits on its 4 bosses; its plug sits inside the turret and the wires go down through a slot. The tail overhangs the rear face by about 32 mm, like a cap's brim. **Lid, hat, lidar and ReSpeaker lift off as one unit** (4 countersunk screws, two of them beside the hat) |
 | 173 | RPLidar scan plane, clear of everything (ReSpeaker cover 141.5, antenna tips ≈ 145). Lidar top ≈ 186 |
 
@@ -278,9 +278,14 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | 50 mm full-range drivers (4–8 Ω, 25 mm deep, 44.5 mm square hole pattern) | 2 | |
 | PAM8403 2 × 3 W amp board | 1 | **needed**: the 50 mm drivers are passive and the ReSpeaker jack is only a headphone/line output |
 | XL4015/LM2596 buck, 5 V | 1 | (from the BOM) |
-| 5.5 × 2.5 **right-angle** barrel plug | 1 | the TX2 DC jack is on the left edge; a plug body must stay within about 14 mm of the jack face |
-| USB-A **down-angle** (90°) cable, ~20 cm | 1 | TX2 USB3 (left edge) → hub, for the same reason |
-| USB-A **right-angle** plugs/cables | 4 | hub A ports face the right wall with ~15 mm to spare |
+| 5.5 × 2.5 **solder-type** barrel plug, made into a 90° plug | 1 | TX2 DC jack (left edge): the plug plus its bend must stay within about 20 mm of the jack face. Wire leaves forward or back along the board edge |
+| USB-A male **solder-type** plug, made 90° (wire down) | 1 | TX2 USB3 (left edge) → hub, same 20 mm limit |
+| Micro-USB male **solder-type** plug, made 90° (wire down) | 2 | TX2 OTG (left edge) → ESP32; hub → ReSpeaker (drops through the lid slot) |
+| USB-A male **solder-type** plugs, made 90° | 4 | hub A ports face the right wall with ~10 mm to spare: bend each wire along the wall (rear or forward) |
+| Hub input plug, made 90° | 1 | faces the battery with ~13 mm |
+| 3.5 mm stereo plug, 90° (solder-type) | 1 | ReSpeaker audio out → amp, through the lid slot |
+
+**DIY 90° plugs:** no moulded right-angle plugs were available, so use solder-type plugs without their plastic covers. Solder thin silicone wire to the tabs so it leaves sideways, then fix the bend with heat-shrink or hot glue (that is also the strain relief). Measure each finished plug from its mating face to the outside of the bend; it must fit the gap listed. Ready-made 90° USB-A and 5.5 × 2.5 adapters (male → female) also work if you find them.
 | RP-SMA bulkhead ↔ RP-SMA pigtail, ~30 cm | 2 | TX2 Wi-Fi from the carrier's antenna bracket (left edge) to the rear bulkhead (one crosses to the right hole) |
 | SMA bulkhead pigtail, 15 cm | 1 | rover antenna, if its lead won't reach |
 | 4-wire Dupont extension, 10–15 cm | 1–2 | rover OLED; TX2 OLED from J21 |
@@ -300,7 +305,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
    - Mount the switch, charge port, button, OLEDs and antennas on the **I/O plate** on the bench, then screw the plate to the pads (4 × M3 × 10 countersunk from outside).
 4. Run the under-floor cables (see below) **before** anything else goes on the floor. That includes the ESP32 USB through the driver-board access hole.
 5. Bolt the hub to the right floor with the amp on its lid. Put the **battery hoops** over the LiFePO4, then screw the SSD to the hoop bridges. Fit the buck, the **Kinect bracket** and the **speaker pods**.
-6. Fit the **TX2 carrier** on the towers (4 × M3 × 12; the front-right corner also clamps the **fan bracket**). Connect the right-angle DC plug and the down-angle USB.
+6. Fit the **TX2 carrier** on the towers (4 × M3 × 12; the front-right corner also clamps the **fan bracket**). Connect the 90° DC plug and the 90° USB plugs.
 7. Strap the Kinect onto its shelf (if fitted). Glue the **light bar** into the face slot of the nose caps and lay the LED strip in its channel.
 8. **Frame:** screw the four former halves to the floor, then the longerons to the formers. Press the TPU strips into the formers' seat grooves.
    - **Lid unit** (on the bench): mount the lidar on the **hat** (4 × M2.5 from below), then bolt the hat onto the top plate (4 × M3, nuts underneath), plug the 7-pin cable in from below through the slot (left side with the head pointing forward, 18 mm forward of the tail-left standoff). Clamp the ReSpeaker (ring, board, cover) with its 3 M2 screws. Plug the USB and audio, leave service loops, then screw the lid down (4 countersunk M3).
@@ -313,14 +318,14 @@ These runs are drawn in colour in `internals_iso.png` (`show_cables=true`; the w
 
 | From → to | Route |
 |---|---|
-| Battery → fuse → **INA219 shunt** → **E-stop (NC)** → TX2 DC jack | Up behind the battery at the rear, forward along the left wall outboard of the carrier, up to the E-stop block under the nose top, then back down to the jack at the front-left (right-angle plug) |
+| Battery → fuse → **INA219 shunt** → **E-stop (NC)** → TX2 DC jack | Up behind the battery at the rear, forward along the left wall outboard of the carrier, up to the E-stop block under the nose top, then back down to the jack at the front-left (90° plug) |
 | E-stop → **buck** (nose) | Straight down the nose, ahead of the TX2 board |
 | Buck 5 V → hub DC, amp, fan, Kinect (+ its 3.3 V / 1.8 V regulators) | Short runs in the nose and right floor. The fan can also take 5 V from J21 |
-| TX2 USB3 → hub in | Down-angle plug at the left edge, down past the battery's front end to the hub's +Y input face |
+| TX2 USB3 → hub in | 90° plug at the left edge, down past the battery's front end to the hub's +Y input face |
 | Hub → **RPLidar** | The 7-pin cable plugs into the lidar's underside (left side, 18 mm forward of the tail-left standoff, outer edge in line with it) inside the hat; the wires go down through the slot in the hat floor and the lid, then down behind the TX2 rear edge (ahead of the beam) to the USB adapter and the hub. Leave a service loop: the lid unit lifts off. The plug's depth below the standoffs is still estimated (10 mm) |
 | TX2 micro-USB **OTG** → **ESP32** | From the OTG port on the TX2's left edge, down the left wall, through the left pass-hole, along the raceway and down the driver-board access hole to its USB-C port |
 | Hub → **Kinect** | Forward along the right floor and up beside the Kinect bracket |
-| Hub → **ReSpeaker** | Up past the fan to the slot in the top plate (down-angle micro-USB). **Leave a service loop or a USB joint**: the top plate lifts off with it |
+| Hub → **ReSpeaker** | Up past the fan to the slot in the top plate (90° micro-USB). **Leave a service loop or a USB joint**: the top plate lifts off with it |
 | ReSpeaker 3.5 mm → amp → speakers | From the top-plate slot down to the amp on the hub. Right speaker is direct; the left one crosses under the floor via the raceway |
 | SSD → TX2 SATA | From the SSD on the battery, round the carrier's left-rear corner |
 | J21 3.3 V + I²C → TX2 OLED and INA219 (in parallel); rear button → S4 | Along the right edge over the carrier (J21 and S4 are on the right/front edge), down between the mast legs to the bulkhead |

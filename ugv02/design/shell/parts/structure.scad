@@ -14,7 +14,7 @@ buck_c   = [86, 0];                     // buck converter in the nose, long axis
 spk_xs   = [-10, -45.5];                // speaker X [left, right]; the right one sits behind the hub
 spk_z    = 42;                          // speaker centre on the lower chine facet
 function spk_x(s) = s > 0 ? spk_xs[0] : spk_xs[1];
-fan_c    = [65, -47, 95];               // 40 mm intake fan centre; blows toward −X over the carrier
+fan_c    = [65, -48, 94.5];             // 40 mm intake fan centre; blows toward −X over the carrier
 amp_on_hub = [hub_c[0] + 22, hub_c[1], floor_top + hub_body[2]];   // PAM8403 taped to the hub lid
 // Lidar hat: a short turret that sits ON the lid (the top plate) at the rear and bolts
 // through it. The tail overhangs the rear face like a cap's brim (~32 mm).
@@ -458,14 +458,14 @@ module fan_bracket() {
     difference() {
         union() {
             intersection() {   // plate with rounded-off top corners (clears the nose skin)
-                translate([plate_x, fan_c[1] - 22, tx2_top_z]) cube([3, 44, fan_c[2] + 22 - tx2_top_z]);
+                translate([plate_x, fan_c[1] - 21, tx2_top_z]) cube([3, 42, fan_c[2] + 22 - tx2_top_z]);
                 union() {
                     translate([plate_x - 1, fan_c[1], fan_c[2]]) rotate([0, 90, 0]) cylinder(r = 26, h = 5);
-                    translate([plate_x - 1, fan_c[1] - 22, tx2_top_z - 1]) cube([5, 44, fan_c[2] - tx2_top_z + 1]);
+                    translate([plate_x - 1, fan_c[1] - 21, tx2_top_z - 1]) cube([5, 42, fan_c[2] - tx2_top_z + 1]);
                 }
             }
             hull() {
-                translate([plate_x, fan_c[1] - 22, tx2_top_z]) cube([3, 6, 6]);
+                translate([plate_x, fan_c[1] - 21, tx2_top_z]) cube([3, 6, 6]);
                 translate([fan_anchor[0], fan_anchor[1], tx2_top_z]) cylinder(d = 9, h = 4);
             }
         }

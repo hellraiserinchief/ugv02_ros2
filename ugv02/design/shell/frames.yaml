@@ -28,11 +28,11 @@ frames:
 
   camera_link:            # TX2 dev-kit OV5693 (E3326 on J22), lens centre, right beside J26
     parent: deck
-    xyz: [0.0699, -0.0181, 0.0886]
+    xyz: [0.0699, -0.0221, 0.0886]
     rpy: [0.0, 0.0, 0.0]  # looks along +X; add the usual optical frame (-pi/2, 0, -pi/2) below this
     notes: >
       The carrier sits unrotated (board +X = forward, I/O edge on the rover's
-      left) with its centre at deck (-3, -4) mm and the PCB underside at z 72.
+      left) with its centre at deck (-3, -8) mm and the PCB underside at z 72.
       The E3326 adapter lies flat on J22; the sensor stands at its +X end
       beside J26 and looks along board +X. The lens position, board (158, 71)
       and 15 mm above the PCB, comes from photos (measure).

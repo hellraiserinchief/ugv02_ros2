@@ -24,7 +24,7 @@ tx2_ant_b = [133, 147];                      // RP-SMA bracket centres (X), at t
 // Board → deck: no rotation. Board +X → deck +X (camera forward), and board +Y
 // (I/O edge) → deck +Y, so the DC jack is at the front-left corner.
 tx2_cx = -3;                                 // deck X of the board centre
-tx2_cy = -4;                                 // deck Y of the board centre (biased right: plugs on the left need room)
+tx2_cy = -8;                                 // deck Y of the board centre (biased right: the DIY 90° plugs on the left edge need ~20 mm; the rear-left tower limits it, against the battery corner)
 function tx2_to_deck(p) = [p[0] - tx2_board / 2 + tx2_cx, p[1] - tx2_board / 2 + tx2_cy];
 tx2_top_z = tx2_pcb_z + pcb_t;
 tx2_holes = [for (h = tx2_holes_b) tx2_to_deck(h)];

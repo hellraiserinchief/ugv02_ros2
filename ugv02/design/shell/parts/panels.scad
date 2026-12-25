@@ -5,7 +5,7 @@
 // ReSpeaker flat on the lid, in front of the lidar hat, on a thin printed pedestal.
 // Cover, board, pedestal and top plate are clamped by the same 3 M2 screws (nuts
 // under the plate), so it lifts off with the lid. Its USB / 3.5 mm edge faces right
-// (−Y, toward the hub); down-angle plugs drop through a slot in the plate, ahead of
+// (−Y, toward the hub); 90° plugs drop through a slot in the plate, ahead of
 // the TX2 heatsink.
 rs_yaw = 90;  rs_ped_h = 3;  rs_x = 12;
 rs_C = [rs_x, 0, sh_top_z + rs_ped_h + rs_pcb_t];          // PCB top centre (cover top ≈ z 141.5, lidar scan plane ≈ 173)
@@ -230,6 +230,8 @@ module panel(name, kinect = with_kinect) {   // the nose and tail caps
                 cap_tabs_clearance(which);
                 if (which == "front")   // the E-stop body hangs right under the seam rib
                     stair_up(up) translate([estop_c[0] - 17, estop_c[1] - 17, estop_c[2] - 40]) cube([34, 34, 40 - skin - fit]);
+                if (which == "front")   // the TX2 PCB's right edge runs under the seam rib
+                    stair_up(up) translate([prism_x[1] - 10, -RR, tx2_pcb_z - 1.5]) cube([20, RR + tx2_cy - tx2_board / 2 + 3, pcb_t + 4]);
                 if (which == "front")   // the fan bracket's plate sits right behind the seam
                     stair_up(up) translate([fan_c[0] + 3, fan_c[1] - 24, tx2_top_z]) cube([8, 48, fan_c[2] + 24 - tx2_top_z]);
             }
