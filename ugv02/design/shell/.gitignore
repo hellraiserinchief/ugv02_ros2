@@ -1,3 +1,6 @@
 stl/
 gcodes/
 templates/
+# personal print tracker
+print_tracker.csv
+.~lock.*#

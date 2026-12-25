@@ -141,7 +141,7 @@ $SS --export-gcode --load $CFG/printer/0.4mm-nozzle-UBL.ini --load $CFG/filament
 
 The PLA profile has no density, so SuperSlicer reports 0 g. Weight ≈ length (mm) × 2.405 mm² × 1.24 g/cm³ ÷ 1000.
 
-**Chamfered box, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **37 h 28 m** (≈ 718 g), `-fast` **29 h 12 m** (≈ 718 g), `-fast-prototype` **25 h 36 m** (≈ 584 g). The per-part table below is from the angular design; the box's top plate (the whole lid) takes 2 h 01 m on `-fast`, the nose caps 1 h 48 m / 1 h 44 m, the tail caps 53 m / 44 m and the lidar hat 57 m.
+**Chamfered box, no supports, in the print orientations above** (`slice.py` default, no Kinect): `default` **37 h 26 m** (≈ 715 g), `-fast` **29 h 11 m** (≈ 715 g), `-fast-prototype` **25 h 30 m** (≈ 582 g). The per-part table below is from the angular design; the box's top plate (the whole lid) takes 2 h 01 m on `-fast`, the nose caps 1 h 48 m / 1 h 44 m, the tail caps 53 m / 44 m and the lidar hat 57 m.
 
 The shell itself (frame, flat panels and caps) is about 13 h 45 m on `-fast`, against about 14 h 50 m for the previous 8 big panels. The removable side panels take 3 h 47 m in all, vs 7 h 45 m before. Per part on `-fast`:
 
