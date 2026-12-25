@@ -10,6 +10,8 @@ Protocol (newline-terminated JSON, 115200 baud):
     {"T":131,"cmd":1}                continuous feedback on
     {"T":142,"cmd":<ms>}             feedback interval
     {"T":143,"cmd":0}                command echo off
+    {"T":132,"IO4":0-255,"IO5":0-255}  PWM duty of the two battery-voltage outputs
+                                     (low-side MOSFETs on ESP32 GPIO4/5, 200 Hz)
   ESP32 -> host
     {"T":1001, "ax".."az", "gx".."gz", "mx".."mz", "odl", "odr", "v", ...}
 """
@@ -23,6 +25,7 @@ T_ROS_CTRL = 13
 T_FEEDBACK_FLOW = 131
 T_FEEDBACK_INTERVAL = 142
 T_UART_ECHO = 143
+T_IO_CTRL = 132
 T_BASE_FEEDBACK = 1001
 
 # Raw-to-SI scale factors (match Waveshare ugv_ws ugv_bringup.py).
@@ -54,6 +57,16 @@ def encode_ros_ctrl(linear, angular):
 def encode_wheel_speeds(left, right):
     """T:1 command: left/right side speeds in m/s."""
     return _dumps({'T': T_SPEED_CTRL, 'L': round(left, 4), 'R': round(right, 4)})
+
+
+def encode_io_pwm(io4, io5):
+    """T:132 command: PWM duty (0-255) of the IO4 and IO5 switched outputs."""
+    def level(v):
+        try:
+            return max(0, min(255, int(round(float(v)))))
+        except (TypeError, ValueError, OverflowError):
+            return 0
+    return _dumps({'T': T_IO_CTRL, 'IO4': level(io4), 'IO5': level(io5)})
 
 
 def twist_to_wheels(linear, angular, track_width):

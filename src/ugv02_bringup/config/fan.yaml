@@ -1,0 +1,17 @@
+ugv02_fan:
+  ros__parameters:
+    # Hottest TX2 thermal zone (/tx2/temperature from ugv02_power) -> /fan/duty.
+    # The TX2 idles around 40 C on the bench; it throttles in the mid 90s.
+    temp_on: 50.0               # C: fan starts here at min_duty
+    temp_full: 70.0             # C: 100 % at and above
+    min_duty: 0.4               # 2-wire fan on 200 Hz supply PWM stalls below ~35-40 %
+    hysteresis: 4.0             # C: falls are ignored until this far below (no hunting);
+                                # so the fan stops below temp_on - hysteresis (46 C)
+    kick_duty: 1.0              # every start from standstill runs at this...
+    kick_s: 2.0                 # ...for this long, then drops to the curve
+    stale_s: 5.0                # s without a temperature -> failsafe_duty
+    failsafe_duty: 1.0
+    rate: 1.0                   # Hz, /fan/duty publish rate (also the driver's heartbeat)
+    manual_duty: -1.0           # >= 0 overrides the curve; change live with
+                                # ros2 param set /ugv02_fan manual_duty 0.6
+                                # (always a float: 1.0 and 0.0, not 1 and 0)

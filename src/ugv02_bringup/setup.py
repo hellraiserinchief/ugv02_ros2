@@ -14,6 +14,7 @@ setup(
         ('share/' + package_name, ['package.xml']),
         (os.path.join('share', package_name, 'launch'), glob('launch/*.launch.py')),
         (os.path.join('share', package_name, 'config'), glob('config/*.yaml')),
+        (os.path.join('share', package_name, 'urdf'), glob('urdf/*.yaml')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -26,6 +27,8 @@ setup(
         'console_scripts': [
             'ugv02_driver = ugv02_bringup.driver_node:main',
             'ugv02_power = ugv02_bringup.power_node:main',
+            'ugv02_fan = ugv02_bringup.fan_node:main',
+            'ugv02_urdf = ugv02_bringup.description:main',
             'fake_esp32 = ugv02_bringup.fake_esp32:main',
             'lidar_motor = ugv02_bringup.lidar_motor:main',
         ],

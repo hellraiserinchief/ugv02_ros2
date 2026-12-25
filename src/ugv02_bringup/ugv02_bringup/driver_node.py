@@ -2,6 +2,13 @@
 
 Subscribes /cmd_vel and publishes /odom/wheel, /imu/data_raw, /imu/mag,
 /battery_voltage. Does NOT broadcast TF: the EKF owns odom -> base_footprint.
+
+Also subscribes /fan/duty (0..1, from ugv02_fan) and sets the fan's switched
+output (fan_channel: IO4 or IO5) with {"T":132}. The command is repeated every
+fan_refresh seconds, so a reset ESP32 (which boots with the output off) gets it
+back. No /fan/duty for fan_timeout (or none at all within fan_start_grace of
+startup), and this node exiting, set fan_failsafe_duty: the TX2 keeps heating
+after the container stops. fan_channel '' leaves both outputs alone.
 """
 
 import threading
@@ -53,9 +60,19 @@ class Ugv02Driver(Node):
         self.imu_frame = p('imu_frame', 'imu_link').value
         self.reconnect_period = p('reconnect_period', 1.0).value
         self.feedback_timeout = p('feedback_timeout', 1.0).value
+        self.fan_channel = p('fan_channel', 'IO4').value      # IO4, IO5, or '' = no fan
+        self.fan_timeout = p('fan_timeout', 5.0).value
+        self.fan_failsafe_duty = p('fan_failsafe_duty', 1.0).value
+        self.fan_start_grace = p('fan_start_grace', 15.0).value
+        self.fan_refresh = p('fan_refresh', 2.0).value
+        self.fan_kick_s = p('fan_kick_s', 2.0).value
 
         if self.cmd_mode not in ('ros', 'wheel'):
             raise ValueError("cmd_mode must be 'ros' or 'wheel'")
+        if self.fan_channel not in ('IO4', 'IO5', ''):
+            raise ValueError("fan_channel must be 'IO4', 'IO5' or ''")
+        if self.duty_level(self.fan_failsafe_duty) is None:
+            raise ValueError('fan_failsafe_duty must be a number in 0..1')
 
         self.odom = protocol.DiffDriveOdometry(self.track_width)
         self.ser = None
@@ -66,6 +83,16 @@ class Ugv02Driver(Node):
         self.bad_lines = 0
         self.last_feedback = None
         self.feedback_stale = False
+        # Both T:132 outputs are sent together; the one that is not the fan stays 0.
+        self.io = {'IO4': 0, 'IO5': 0}
+        self.io_sent = None          # what the ESP32 last got
+        self.io_sent_at = None       # when (monotonic)
+        self.startups = 0            # bumped by send_startup() (reader thread)
+        self.startups_sent = 0       # value of startups when T:132 was last written
+        self.fan_kick_until = None   # full duty after a (re)connect: the fan was stopped
+        self.start_time = time.monotonic()
+        self.last_fan_time = None    # None until the first /fan/duty
+        self.fan_failsafe = False
 
         self.odom_pub = self.create_publisher(Odometry, 'odom/wheel', 10)
         # Reliable publishers match both reliable and best-effort subscribers.
@@ -73,6 +100,8 @@ class Ugv02Driver(Node):
         self.mag_pub = self.create_publisher(MagneticField, 'imu/mag', 10)
         self.volt_pub = self.create_publisher(Float32, 'battery_voltage', 10)
         self.create_subscription(Twist, 'cmd_vel', self.on_cmd_vel, 10)
+        if self.fan_channel:
+            self.create_subscription(Float32, 'fan/duty', self.on_fan_duty, 10)
         self.create_timer(0.05, self.watchdog)
 
         self.reader = threading.Thread(target=self.read_loop, daemon=True)
@@ -103,6 +132,10 @@ class Ugv02Driver(Node):
     def send_startup(self):
         for cmd in protocol.startup_commands(self.feedback_interval_ms):
             self.write(cmd)
+        # New connection or rebooted ESP32: its outputs are off. The fan watchdog
+        # sees the new count and resends the duty, kick-started.
+        self.fan_kick_until = time.monotonic() + self.fan_kick_s
+        self.startups += 1
 
     def close_port(self):
         with self.write_lock:
@@ -241,6 +274,7 @@ class Ugv02Driver(Node):
         self.stopped = (linear == 0.0 and angular == 0.0) and sent
 
     def watchdog(self):
+        self.fan_watchdog()
         if self.stopped or self.last_cmd_time is None:
             return
         if time.monotonic() - self.last_cmd_time > self.cmd_timeout:
@@ -248,9 +282,63 @@ class Ugv02Driver(Node):
                 self.stopped = True
                 self.get_logger().info('cmd_vel timeout: stopping base')
 
+    # -------------------------------------------------------------------- fan
+    @staticmethod
+    def duty_level(duty):
+        """0..1 -> 0..255; None/NaN -> None."""
+        try:
+            duty = float(duty)
+        except (TypeError, ValueError):
+            return None
+        if duty != duty:   # NaN
+            return None
+        return int(round(max(0.0, min(1.0, duty)) * 255))
+
+    def on_fan_duty(self, msg):
+        level = self.duty_level(msg.data)
+        if level is None:
+            level = self.duty_level(self.fan_failsafe_duty)
+        self.last_fan_time = time.monotonic()
+        if self.fan_failsafe:
+            self.fan_failsafe = False
+            self.get_logger().info('/fan/duty resumed')
+        self.io[self.fan_channel] = level
+
+    def fan_watchdog(self):
+        if not self.fan_channel:
+            return
+        now = time.monotonic()
+        if self.last_fan_time is None:
+            if now - self.start_time < self.fan_start_grace:
+                return   # give ugv02_fan time to start; leave the output as it is
+            silent, limit = True, self.fan_start_grace
+        else:
+            silent, limit = now - self.last_fan_time > self.fan_timeout, self.fan_timeout
+        if silent and not self.fan_failsafe:
+            self.fan_failsafe = True
+            self.io[self.fan_channel] = self.duty_level(self.fan_failsafe_duty)
+            self.get_logger().warn('no /fan/duty for %.1f s (is ugv02_fan running?): '
+                                   'fan at fail-safe %d%%'
+                                   % (limit, round(self.fan_failsafe_duty * 100)))
+        # Read the reconnect count first: send_startup() sets fan_kick_until before
+        # bumping it, so a new count always comes with its kick deadline.
+        startups = self.startups
+        io = dict(self.io)
+        if (self.fan_kick_until is not None and now < self.fan_kick_until
+                and io[self.fan_channel] > 0):
+            io[self.fan_channel] = 255
+        due = (io != self.io_sent or startups != self.startups_sent
+               or self.io_sent_at is None or now - self.io_sent_at > self.fan_refresh)
+        if due and self.ser is not None:
+            if self.write(protocol.encode_io_pwm(io['IO4'], io['IO5'])):
+                self.io_sent, self.io_sent_at, self.startups_sent = io, now, startups
+
     def shutdown(self):
         self.running = False
         self.send_velocity(0.0, 0.0)
+        if self.fan_channel:
+            self.io[self.fan_channel] = self.duty_level(self.fan_failsafe_duty)
+            self.write(protocol.encode_io_pwm(self.io['IO4'], self.io['IO5']))
         try:
             self.reader.join(timeout=1.0)
         except KeyboardInterrupt:

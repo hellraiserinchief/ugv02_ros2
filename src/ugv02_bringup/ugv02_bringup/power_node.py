@@ -11,6 +11,8 @@ Publishes:
                                             else the built-in VDD_IN rail (module
                                             input: supply voltage, module current)
   /tx2/power_in   std_msgs/Float32          TX2 module input power (W, VDD_IN)
+  /tx2/temperature sensor_msgs/Temperature  hottest thermal zone not in thermal_ignore
+                                            (drives ugv02_fan)
   /diagnostics    diagnostic_msgs/DiagnosticArray  every rail, every thermal zone
 """
 
@@ -21,7 +23,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
-from sensor_msgs.msg import BatteryState
+from sensor_msgs.msg import BatteryState, Temperature
 from std_msgs.msg import Float32
 
 from ugv02_bringup import tegra_power
@@ -66,6 +68,7 @@ class Ugv02Power(Node):
 
         self.battery_pub = self.create_publisher(BatteryState, 'tx2/battery', 10)
         self.power_pub = self.create_publisher(Float32, 'tx2/power_in', 10)
+        self.temp_pub = self.create_publisher(Temperature, 'tx2/temperature', 10)
         self.diag_pub = self.create_publisher(DiagnosticArray, 'diagnostics', 10)
         self.create_timer(1.0 / self.rate, self.tick)
 
@@ -120,7 +123,16 @@ class Ugv02Power(Node):
         diag = DiagnosticArray()
         diag.header.stamp = stamp
         diag.status.append(self._power_status(rails, supply))
-        diag.status.append(self._thermal_status(thermal))
+        hottest = tegra_power.thermal_level(
+            thermal, self.temp_warn, self.temp_error, self.thermal_ignore)
+        if hottest[1] is not None:
+            temp = Temperature()
+            temp.header.stamp = stamp
+            temp.header.frame_id = self.frame_id
+            temp.temperature = float(hottest[2])
+            temp.variance = 0.0   # unknown
+            self.temp_pub.publish(temp)
+        diag.status.append(self._thermal_status(thermal, hottest))
         self.diag_pub.publish(diag)
 
     def _battery_msg(self, stamp, supply):
@@ -165,10 +177,9 @@ class Ugv02Power(Node):
             st.values.append(_kv(name, '%.2f V  %.3f A  %.2f W' % (v, a, w)))
         return st
 
-    def _thermal_status(self, thermal):
+    def _thermal_status(self, thermal, hottest):
         st = DiagnosticStatus(name='ugv02_power: TX2 thermal', hardware_id='tx2')
-        level, hot_name, hot_c = tegra_power.thermal_level(
-            thermal, self.temp_warn, self.temp_error, self.thermal_ignore)
+        level, hot_name, hot_c = hottest
         st.level = LEVELS[level]
         if not thermal:
             st.message = 'no thermal zones readable'

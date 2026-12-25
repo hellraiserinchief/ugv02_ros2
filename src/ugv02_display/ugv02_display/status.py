@@ -6,6 +6,7 @@ voltage, the last warning). write_atomic() puts it where the host service
 reads it, a folder shared between the container and the host.
 """
 import json
+import math
 import os
 import time
 from collections import deque
@@ -56,6 +57,8 @@ class StatusTracker(object):
         self.tx2_at = None
         self.last_log = None
         self.nodes = None
+        self.fan = None
+        self.fan_at = None
 
     def on_battery(self, volts, now):
         """Rover pack voltage; exponentially smoothed so motor surges don't alarm."""
@@ -72,6 +75,11 @@ class StatusTracker(object):
                     'w': volts * abs(amps) if amps is not None else None, 'src': source}
         self.tx2_at = now
 
+    def on_fan(self, duty, now):
+        """Commanded fan duty 0..1 (/fan/duty); the fan has no speed sensor."""
+        self.fan = duty if duty is not None and math.isfinite(duty) else None
+        self.fan_at = now
+
     def on_log(self, level, node, msg, now):
         if level in LEVELS:
             self.last_log = {'level': LEVELS[level], 'node': node, 'msg': msg, 'at': now}
@@ -83,6 +91,7 @@ class StatusTracker(object):
             log = dict(self.last_log)
             log['age'] = now - log.pop('at')
         tx2_ok = self.tx2_at is not None and now - self.tx2_at <= self.stale_s
+        fan_ok = self.fan_at is not None and now - self.fan_at <= self.stale_s
         return {
             'rover_v': self.rover_v if esp32 else None,
             'esp32': esp32,
@@ -92,6 +101,7 @@ class StatusTracker(object):
             'odom_hz': self.odom.hz(now),
             'tx2': self.tx2 if tx2_ok else None,
             'nodes': self.nodes,
+            'fan': self.fan if fan_ok else None,
             'last_log': log,
         }
 

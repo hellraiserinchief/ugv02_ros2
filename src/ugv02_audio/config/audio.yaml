@@ -7,6 +7,6 @@ ugv02_audio:
     max_queue: 5                  # sentences waiting to be spoken; more are dropped
     poll_rate: 10.0               # Hz, DOA/VAD reads over USB
     usb_retry: 5.0                # s between attempts to find the array
-    frame_id: respeaker_link      # URDF frame of the array (not published yet)
+    frame_id: respeaker_link      # URDF frame of the array (frames.yaml; axes = base_link's)
     doa_offset_deg: 0.0           # rotate the array's 0 deg onto the robot's forward (+x); see learn/12
     doa_reverse: false            # true if the array's angle turns clockwise

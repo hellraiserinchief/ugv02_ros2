@@ -100,12 +100,18 @@ def test_rate_and_tracker():
     t.on_tx2(12.9, -0.8, 'external INA219', 1.0)
     t.on_log(20, 'n', 'info ignored', 1.0)
     t.on_log(40, 'ugv02_driver', 'boom', 1.0)
+    t.on_fan(0.55, 1.0)
     snap = t.snapshot(2.0)
+    assert snap['fan'] == 0.55
     assert snap['esp32'] and snap['rover_v'] is not None
     assert snap['tx2']['a'] == 0.8 and abs(snap['tx2']['w'] - 10.32) < 1e-6
     assert snap['last_log'] == {'level': 'E', 'node': 'ugv02_driver', 'msg': 'boom', 'age': 1.0}
     stale = t.snapshot(10.0)
     assert not stale['esp32'] and stale['rover_v'] is None and stale['tx2'] is None
+    assert stale['fan'] is None
+    t.on_fan(float('nan'), 10.0)
+    assert t.snapshot(10.0)['fan'] is None
+    screens.draw_health(FrameBuffer(), FAKE_HOST, dict(FAKE_ROS, fan=float('inf')), False, 0)
     json.dumps(stale)
 
 

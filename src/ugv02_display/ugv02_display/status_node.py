@@ -1,7 +1,7 @@
 """ugv02_status: gathers robot status in ROS for the TX2 OLED.
 
 Subscribes to the rover battery, the TX2 battery, /scan, /odom/wheel,
-/audio/vad and /rosout, and once a second writes a small JSON file into
+/audio/vad, /fan/duty and /rosout, and once a second writes a small JSON file into
 status_dir. The host service ugv02-oled (outside the container) reads that
 file and draws it. This node never touches the display itself, so the
 display keeps working when ROS is down.
@@ -37,6 +37,7 @@ class StatusNode(Node):
         self.create_subscription(LaserScan, '/scan', lambda m: self.tracker.scan.tick(time.time()), sensor)
         self.create_subscription(Odometry, '/odom/wheel', lambda m: self.tracker.odom.tick(time.time()), sensor)
         self.create_subscription(Bool, '/audio/vad', lambda m: self.tracker.vad.tick(time.time()), sensor)
+        self.create_subscription(Float32, '/fan/duty', lambda m: self.tracker.on_fan(m.data, time.time()), sensor)
         self.create_subscription(Log, '/rosout', self.on_log, 100)
         self.create_timer(1.0 / rate, self.tick)
         self.get_logger().info('writing robot status to %s' % self.path)

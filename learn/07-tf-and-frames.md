@@ -50,7 +50,7 @@ ros2 run tf2_tools view_frames            # writes frames_<date>_<time>.pdf here
 ros2 run tf2_ros tf2_echo odom laser_frame   # "frame does not exist": the gap RViz hit
 ```
 
-Fake the missing links to see how TF works. **Don't leave these running once the URDF and EKF exist.**
+Fake the missing links to see how TF works. **Don't leave these running once the URDF and EKF exist.** (The URDF now exists, see [note 15](15-urdf.md): skip the first command, because robot_state_publisher already publishes `base_footprint → laser_frame`.)
 
 ```bash
 ros2 run tf2_ros static_transform_publisher --x 0.05 --z 0.12 --frame-id base_footprint --child-frame-id laser_frame

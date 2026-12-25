@@ -182,3 +182,12 @@ def test_scale_to_limit_keeps_ratio():
     assert right == pytest.approx(0.4) and left == pytest.approx(0.4 / 3)
     assert p.scale_to_limit((-0.1, 0.3), 0.4) == (-0.1, 0.3)
     assert p.scale_to_limit((0.0, 0.0), 0.4) == (0.0, 0.0)
+
+
+def test_encode_io_pwm():
+    assert json.loads(p.encode_io_pwm(255, 0)) == {'T': 132, 'IO4': 255, 'IO5': 0}
+    assert p.encode_io_pwm(1, 2).endswith(b'\n')
+    # clamped and rounded; junk -> 0
+    assert json.loads(p.encode_io_pwm(300, -5)) == {'T': 132, 'IO4': 255, 'IO5': 0}
+    assert json.loads(p.encode_io_pwm(99.6, None)) == {'T': 132, 'IO4': 100, 'IO5': 0}
+    assert json.loads(p.encode_io_pwm(float('nan'), float('inf')))['IO4'] == 0

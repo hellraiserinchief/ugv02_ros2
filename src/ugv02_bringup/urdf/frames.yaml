@@ -1,0 +1,93 @@
+# Sensor mount poses from the printed shell (ugv02/design/shell), for the URDF.
+#
+# This file is the robot description's single source. It lives in
+# src/ugv02_bringup/urdf/ so the container (which mounts only src/) can read it;
+# ugv02/design/shell/frames.yaml is a symlink to it. ugv02_bringup's
+# description.py turns it into the URDF that robot_state_publisher publishes:
+# "deck" becomes base_link, every frame below becomes a fixed joint + link.
+#
+# Frame "deck": origin at the centre of the UGV02 top plate, on its top surface.
+# +X forward, +Y left, +Z up (REP-103). Units are METRES here; the CAD uses mm.
+# deck_above_ground: the PDF side view gives the rail top at 93.88 mm above
+# ground and the rails as 10 mm tall, so the deck top is 83.9 mm up. If
+# base_footprint is the ground point under the deck centre, then
+# base_footprint → deck = (0, 0, 0.0839).
+#
+# Values marked "measure" are built on vendor numbers that weren't published
+# (see README "Measure before printing"). Re-check them on the real parts and
+# update this file.
+
+deck_above_ground: 0.0839
+
+frames:
+  laser_frame:            # RPLidar A1M8 rotation axis, at the scan plane (on the hat at the rear of the lid)
+    parent: deck
+    xyz: [-0.085, 0.0, 0.173]
+    rpy: [0.0, 0.0, 0.0]
+    notes: >
+      The head end faces +X (forward) and the motor/cable end faces rearward.
+      Scan height is the mount face (0.136) plus 0.037, and that 0.037 is an
+      estimate (measure). The scan plane clears the lid (0.126) and the
+      ReSpeaker cover (0.1415). rplidar_ros conventions vary with the `inverted`
+      param and firmware, so confirm the yaw with a wall straight ahead. If
+      the scan comes out rotated 180°, set yaw to pi.
+
+  camera_link:            # TX2 dev-kit OV5693 (E3326 on J22), lens centre, right beside J26
+    parent: deck
+    xyz: [0.0699, -0.0221, 0.0886]
+    rpy: [0.0, 0.0, 0.0]  # looks along +X; add the usual optical frame (-pi/2, 0, -pi/2) below this
+    notes: >
+      The carrier sits unrotated (board +X = forward, I/O edge on the rover's
+      left) with its centre at deck (-3, -8) mm and the PCB underside at z 72.
+      The E3326 adapter lies flat on J22; the sensor stands at its +X end
+      beside J26 and looks along board +X. The lens position, board (158, 71)
+      and 15 mm above the PCB, comes from photos (measure).
+
+  kinect_link:            # Kinect lite bar, centre of its front face (IR/RGB look along +X)
+    parent: deck
+    xyz: [0.140, 0.0, 0.059]
+    rpy: [0.0, 0.0, 0.0]
+    notes: >
+      The bar sits on a bracket off the front frame as a chin across the nose,
+      below the TX2 camera. Dimensions (230 × 40 × 34 mm) and lens offsets are
+      estimates (measure). Power is 5 V + 3.3 V + 1.8 V. The depth and RGB optical frames hang off this with
+      their own offsets: IR camera at about y −0.038, RGB at about y +0.012.
+
+  respeaker_link:         # ReSpeaker Mic Array v2.0, PCB centre, top face, flat on the lid
+    parent: deck
+    xyz: [0.012, 0.0, 0.1305]
+    rpy: [0.0, 0.0, 0.0]          # flat; frame axes = base_link's (see notes)
+    notes: >
+      Flat, just in front of the lidar well, so the XVF-3000's DOA angle is the
+      azimuth directly. The board is physically turned 90° (its USB/3.5 mm edge
+      points right, −Y), but that rotation is NOT in this frame: ugv02_audio's
+      doa_offset_deg (learn/12 calibration: clap straight ahead → yaw 0) already
+      turns the array's angle onto the robot's +X. Adding π/2 here as well would
+      count it twice.
+
+  speaker_left_link:      # 50 mm driver cone centre; the axis points out of the left side
+    parent: deck
+    xyz: [-0.010, 0.0940, 0.0419]
+    rpy: [0.0, 0.0581, 1.5708]   # +Y outward, tilted 3.3° down with the lower side wall
+  speaker_right_link:
+    parent: deck
+    xyz: [-0.0455, -0.0940, 0.0419]
+    rpy: [0.0, 0.0581, -1.5708]
+
+  imu_link:               # ICM20948 on the Waveshare driver board, inside the chassis under the deck
+    parent: deck
+    xyz: [0.05, 0.0, -0.03]
+    rpy: [0.0, 0.0, 0.0]
+    notes: >
+      Not part of the printed design. The board sits under the deck cut-out
+      at X 33-70 mm, so the position is an estimate (measure); for the EKF the
+      axes matter far more than the position. Identity rotation is checked by
+      the IMU data: at rest az = +9.8 (measured +10.2, so z is up); tilting the
+      nose up must make ax positive and turning left (CCW from above) must
+      make gz positive. If either sign is wrong, fix rpy here.
+
+# Physical envelope (for the Nav2 footprint), in deck frame:
+#   shell X −0.118 … +0.140 (Kinect bar front), Y ±0.101 (Kinect bar ±0.115), plateau z 0.140
+#   lidar: top ≈ z 0.177, its tail overhangs to X ≈ −0.153; folded rear antennas stick out further (fold them up for Nav2 or add them)
+#   wheels/tracks: X ±0.126, Y ±0.115
+footprint_suggestion: [[0.142, 0.115], [-0.155, 0.115], [-0.155, -0.115], [0.142, -0.115]]

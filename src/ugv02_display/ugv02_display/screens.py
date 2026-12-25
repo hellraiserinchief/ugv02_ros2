@@ -116,7 +116,12 @@ def draw_health(fb, host, ros, alert, now):
         line(fb, 0, 'Temp %d°C %s' % (hot[1], hot[0][:10]))
     else:
         line(fb, 0, 'Temp --')
-    line(fb, 1, 'Load %s' % fmt(host.get('load'), '%.2f'))
+    fan = (ros or {}).get('fan')
+    if not isinstance(fan, (int, float)) or fan != fan or abs(fan) == float('inf'):
+        fan = '--'
+    else:
+        fan = 'off' if fan <= 0 else '%d%%' % round(min(fan, 1.0) * 100)
+    line(fb, 1, 'Load %-6s Fan %s' % (fmt(host.get('load'), '%.2f'), fan))
     mem = host.get('mem_pct')
     line(fb, 2, 'RAM  %s' % fmt(mem, '%d', '%'))
     if mem is not None:

@@ -52,6 +52,10 @@ class FakeEsp32(object):
                 elif t == 1:
                     self.vl, self.vr = float(d['L']), float(d['R'])
                     self.last_cmd = time.monotonic()
+                elif t == 132:
+                    for k in ('IO4', 'IO5'):
+                        if not 0 <= int(d[k]) <= 255:
+                            raise ValueError('%s out of range' % k)
                 elif t == 142:
                     ms = int(d['cmd'])
                     if ms > 0:

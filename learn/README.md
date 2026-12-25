@@ -22,8 +22,10 @@ Read them in order the first time. Later ones build on earlier ones.
 | 11 | [Containers for ROS](11-containers.md) | the Docker/podman setup, mounts, host networking, signals |
 | 12 | [Audio: the ReSpeaker](12-audio-respeaker.md) | ALSA sound cards, channels, DOA and VAD |
 | 13 | [Outside ROS: host services and the status display](13-host-services-and-display.md) | systemd, sharing a folder with the container, `/rosout`, the OLED |
+| 14 | [A control loop: temperature → fan speed](14-fan-control.md) | sensor → controller → actuator nodes, PWM through a MOSFET, hysteresis, fail-safes, live parameters |
+| 15 | [URDF and robot_state_publisher](15-urdf.md) | links and fixed joints, `/tf_static`, the optical frame, the URDF generated from `frames.yaml` |
 
-Coming up, with notes added as we build them: URDF and robot_state_publisher, the EKF (`robot_localization`), SLAM (`slam_toolbox`), and Nav2.
+Coming up, with notes added as we build them: the EKF (`robot_localization`), SLAM (`slam_toolbox`), and Nav2.
 
 ## How to use these notes
 

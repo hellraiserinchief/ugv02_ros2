@@ -1,11 +1,13 @@
-"""Rover bringup on the TX2: ESP32 driver, RPLidar, TX2 power/thermal monitor, ReSpeaker audio,
-OLED status feed.
+"""Rover bringup on the TX2: robot description (URDF), ESP32 driver, RPLidar, TX2 power/thermal
+monitor, fan control, ReSpeaker audio, OLED status feed.
 
     ros2 launch ugv02_bringup rover.launch.py                  # real ESP32 + lidar (udev names)
     ros2 launch ugv02_bringup rover.launch.py port:=/dev/ttyACM0 lidar_port:=/dev/ttyUSB0
     ros2 launch ugv02_bringup rover.launch.py lidar:=false     # no lidar
     ros2 launch ugv02_bringup rover.launch.py sim:=true        # simulated ESP32, no lidar, no audio
     ros2 launch ugv02_bringup rover.launch.py power:=false     # skip the TX2 power/thermal monitor
+    ros2 launch ugv02_bringup rover.launch.py fan:=false       # skip the temperature fan control
+    ros2 launch ugv02_bringup rover.launch.py description:=false  # skip robot_state_publisher (URDF)
     ros2 launch ugv02_bringup rover.launch.py audio:=false     # skip the ReSpeaker node
     ros2 launch ugv02_bringup rover.launch.py display:=false   # skip the OLED status feed
 """
@@ -18,6 +20,8 @@ from launch.actions import (DeclareLaunchArgument, ExecuteProcess, LogInfo, Opaq
 from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+
+from ugv02_bringup.description import build_urdf, load_frames
 
 SIM_PORT = '/tmp/fake_esp32'
 
@@ -34,6 +38,13 @@ def _setup(context):
 
     driver_params = [os.path.join(share, 'config', 'driver.yaml')]
     actions = []
+    if _truthy(LaunchConfiguration('description').perform(context)):
+        # URDF from urdf/frames.yaml; all joints fixed -> /tf_static, /robot_description.
+        kinect = _truthy(LaunchConfiguration('kinect').perform(context))
+        urdf = build_urdf(load_frames(os.path.join(share, 'urdf', 'frames.yaml')), kinect=kinect)
+        actions.append(Node(package='robot_state_publisher', executable='robot_state_publisher',
+                            name='robot_state_publisher', output='screen',
+                            parameters=[{'robot_description': urdf}]))
     if sim:
         if port and port != SIM_PORT:
             # Never let the simulator create its pty link over a real device path.
@@ -42,6 +53,8 @@ def _setup(context):
         port = SIM_PORT
     if port:
         driver_params.append({'port': port})
+    if not _truthy(LaunchConfiguration('fan').perform(context)):
+        driver_params.append({'fan_channel': ''})   # no controller: leave IO4/IO5 alone
     driver = Node(package='ugv02_bringup', executable='ugv02_driver', name='ugv02_driver',
                   output='screen', parameters=driver_params)
 
@@ -87,6 +100,14 @@ def _setup(context):
                             name='ugv02_power', output='screen',
                             parameters=[os.path.join(share, 'config', 'power.yaml')]))
 
+    if _truthy(LaunchConfiguration('fan').perform(context)):
+        if not use_power:
+            actions.append(LogInfo(msg='fan:=true with power:=false: no /tx2/temperature, '
+                                       'so ugv02_fan runs the fan at its fail-safe duty'))
+        actions.append(Node(package='ugv02_bringup', executable='ugv02_fan',
+                            name='ugv02_fan', output='screen',
+                            parameters=[os.path.join(share, 'config', 'fan.yaml')]))
+
     audio = LaunchConfiguration('audio').perform(context).strip().lower()
     if (not sim) if audio in ('', 'auto') else _truthy(audio):
         # Tolerates a missing ReSpeaker: it retries the USB side and only fails to speak.
@@ -104,6 +125,10 @@ def _setup(context):
 
 def generate_launch_description():
     return LaunchDescription([
+        DeclareLaunchArgument('description', default_value='true',
+                              description='publish the URDF and fixed frames (robot_state_publisher)'),
+        DeclareLaunchArgument('kinect', default_value='false',
+                              description='include kinect_link in the URDF'),
         DeclareLaunchArgument('sim', default_value='false',
                               description='true = run fake_esp32 instead of the real ESP32'),
         DeclareLaunchArgument('port', default_value='',
@@ -115,6 +140,9 @@ def generate_launch_description():
                               description='RPLidar serial port (udev symlink, or /dev/ttyUSB0)'),
         DeclareLaunchArgument('power', default_value='true',
                               description='also start the TX2 power/thermal monitor (ugv02_power)'),
+        DeclareLaunchArgument('fan', default_value='true',
+                              description='set the 12 V fan speed from the TX2 temperature '
+                                          '(ugv02_fan -> /fan/duty -> ugv02_driver T:132)'),
         DeclareLaunchArgument('audio', default_value='auto',
                               description='start the ReSpeaker DOA/VAD + /tts/say node '
                                           '(ugv02_audio): auto = yes unless sim:=true'),

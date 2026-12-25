@@ -171,6 +171,7 @@ What to expect:
 ros2 launch ugv02_bringup power.launch.py
 ros2 topic echo /tx2/battery        # supply voltage (V), current (A, negative = discharging)
 ros2 topic echo /tx2/power_in       # TX2 module input power (W, VDD_IN)
+ros2 topic echo /tx2/temperature    # hottest thermal zone (C), feeds the fan control
 ros2 topic echo /diagnostics        # every rail (V, A, W) and every thermal zone
 ```
 
@@ -216,7 +217,9 @@ Topics:
 | `/battery_voltage` | `std_msgs/Float32` | UGV02 pack voltage, from the ESP32 |
 | `/tx2/battery` | `sensor_msgs/BatteryState` | TX2 supply: external INA219, else `VDD_IN` (`ugv02_power`) |
 | `/tx2/power_in` | `std_msgs/Float32` | TX2 module input power, W (`ugv02_power`) |
+| `/tx2/temperature` | `sensor_msgs/Temperature` | hottest TX2 thermal zone, °C (`ugv02_power`) |
 | `/diagnostics` | `diagnostic_msgs/DiagnosticArray` | TX2 rails and thermal zones (`ugv02_power`) |
+| `/fan/duty` | `std_msgs/Float32` | 12 V fan duty 0..1 from the TX2 temperature (`ugv02_fan`); the driver sends it as `{"T":132}` |
 | `/scan` | `sensor_msgs/LaserScan` | RPLidar A1, frame `laser_frame`, about 7 Hz (`rplidar_node`) |
 | `/audio/doa` | `geometry_msgs/PoseStamped` | ReSpeaker direction of arrival as a yaw in `respeaker_link`, 10 Hz (`ugv02_audio`) |
 | `/audio/vad` | `std_msgs/Bool` | true while voice is detected (`ugv02_audio`) |
@@ -224,11 +227,19 @@ Topics:
 
 If the ESP32 stops streaming for 1 s (for example after a reboot), the driver resends the startup commands. If the serial port disappears, it reconnects.
 
+**Fan:** the 12 V 40 mm fan plugs into the rover board's IO4 2-pin output: pin 2 is battery +, pin 1 is switched by a MOSFET. `ugv02_fan` turns `/tx2/temperature` into `/fan/duty`:
+- **Curve:** off below 50 °C, 40 % at 50 °C rising to 100 % at 70 °C. It has 4 °C of hysteresis, and every start is kicked at 100 % for 2 s.
+- **Sending it:** the driver sends the duty as `{"T":132,"IO4":0-255,"IO5":0}`.
+- **Fail-safe:** if the temperature or `/fan/duty` stops for 5 s, `/fan/duty` never arrives within 15 s of startup, or the driver exits, the fan goes to 100 %. `T:132` is resent every 2 s, so a reset ESP32 gets its fan back. IO5 is held at 0, because one command sets both outputs.
+- **Manual override:** `ros2 param set /ugv02_fan manual_duty 0.6` (`-1.0` returns to auto).
+- **Settings:** `config/fan.yaml`; the channel is `fan_channel` in `config/driver.yaml`.
+- **Launch:** `fan:=false` skips it, and the driver then leaves IO4/IO5 alone. [learn/14](learn/14-fan-control.md) explains it.
+
 ### Remaining roadmap
 
 1. ~~ESP32 serial driver, TX2 power monitor, lidar bringup, udev names~~ (done and tested on hardware; `track_width` calibration still to do)
-2. `urdf/ugv02.urdf.xacro` + `robot_state_publisher` (`base_footprint → base_link → laser_frame / imu_link / respeaker_link`)
-3. Add robot_state_publisher to `rover.launch.py` once the URDF exists. The lidar and udev names are already done.
+2. ~~URDF + `robot_state_publisher`~~ (done in sim; [learn/15](learn/15-urdf.md)). It's generated from `src/ugv02_bringup/urdf/frames.yaml` by `description.py`, because the image has no xacro. `rover.launch.py` starts it (`description:=false` skips it, `kinect:=true` adds `kinect_link`). Still to do: measure the marked poses (lidar scan height, IMU position) and check the IMU axes.
+3. ~~Add robot_state_publisher to `rover.launch.py`~~
 4. `robot_localization` EKF: `/odom/wheel` + `/imu/data_raw` → `/odometry/filtered` and `odom → base_footprint`. Take yaw rate from the gyro.
 5. `slam.launch.py` (slam_toolbox async): map with teleop, then save the map from the workstation.
 6. `navigation.launch.py` (Nav2: NavFn/Theta*, DWB/RPP, collision monitor, velocity smoother)

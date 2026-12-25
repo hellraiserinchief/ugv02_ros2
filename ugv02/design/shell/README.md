@@ -31,7 +31,7 @@ Other views are in `renders/`: `assembled_rear`, `assembled_side`, `assembled_to
 | `parts/panels.scad` | The panels, with the camera window, ReSpeaker mount, fan grille, speaker grilles, vents, E-stop hole and bulkhead window |
 | `vitamins/` | Bought-in parts at real dimensions (see sources below), including the Kinect placeholder, and the cable runs |
 | `lib/body.scad` | Builds the chamfered box's planes from the profile, face and chamfer values in `params.scad` |
-| `frames.yaml` | Sensor poses for the URDF (`laser_frame`, `camera_link`, `kinect_link`, `respeaker_link`, speakers) |
+| `frames.yaml` | Sensor poses for the URDF (`laser_frame`, `camera_link`, `kinect_link`, `respeaker_link`, speakers, `imu_link`). **A symlink** to `src/ugv02_bringup/urdf/frames.yaml`, which the robot's URDF is generated from at launch. Edit it in place; an editor that replaces the file must keep the link |
 | `render.sh` | Exports every print-oriented STL to `stl/` (gitignored), checks bed fit, renders `renders/*.png` |
 | `slice.py` | Slices `stl/` into `gcodes/` (gitignored) with SuperSlicer, checking the profiles match |
 | `templates.scad`, `make_pdfs.py` | 1:1 paper templates (DXF/SVG, plus one numbered A4 PDF) of key slices for checking sizes |
@@ -270,11 +270,11 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | 22 mm E-stop, **one** NC contact block | 1 | contact box 32 × 35 × 35 deep (measured; the 32 side runs fore-aft, with about 1 mm to spare), Ø40 head; the bushing must clamp about 5.7 mm (cap skin + shelf). The body hangs above the TX2's front edge (bottom at Z 85) |
 | 12 mm momentary button | 1 | TX2 power, in parallel with S4 (Ø12.2 hole; ≤ Ø15, ≤ 22 deep behind the plate) |
 | 1.3" I²C OLED (SH1106/SSD1306) | 1 | TX2 status. Holes 30 × 27.5 (measured); board ≈ 35.5 × 33.5 and a centred 30.5 × 15.5 window assumed |
-| 40 × 40 × 10 mm 5 V fan | 1 | front intake behind the nose-cap grille, blows back over the carrier |
+| 40 × 40 × 10 mm 12 V fan (2-wire) | 1 | front intake behind the nose-cap grille, blows back over the carrier. Runs from the rover board's IO4 2-pin output (pin 2 battery +, pin 1 MOSFET-switched −); `ugv02_fan` sets its speed from the TX2 temperature |
 | Kinect v1 (Xbox 360), stripped | 1 | tilt motor and base removed; strapped to the bracket shelf with velcro through its slots |
 | 3.3 V and 1.8 V regulator boards (LDO or mini buck, ≥ 0.5 A each) | 1 + 1 | Kinect lite power: the stripped board needs 5 V (from the buck), 3.3 V and 1.8 V. They sit on the Kinect bracket shelf |
 | Low-voltage cutoff board, adjustable, ≥ 5 A | 1 | **needed: the pack has no BMS**; set to 11.6–12.0 V, after the fuse |
-| INA219 breakout (0x40), swap its shunt to 0.05 Ω | 1 | in the battery + line after the 5 A slow-blow fuse; shares the TX2's J21 I²C and 3.3 V with the OLED (OLED 0x3C) |
+| INA219 breakout (0x40), stock 0.1 Ω shunt | 1 | in the battery + line after the 5 A slow-blow fuse; shares the TX2's J21 I²C and 3.3 V with the OLED (OLED 0x3C) |
 | 50 mm full-range drivers (4–8 Ω, 25 mm deep, 44.5 mm square hole pattern) | 2 | |
 | PAM8403 2 × 3 W amp board | 1 | **needed**: the 50 mm drivers are passive and the ReSpeaker jack is only a headphone/line output |
 | XL4015/LM2596 buck, 5 V | 1 | (from the BOM) |
@@ -321,7 +321,8 @@ These runs are drawn in colour in `internals_iso.png` (`show_cables=true`; the w
 |---|---|
 | Battery → fuse → **INA219 shunt** → **E-stop (NC)** → TX2 DC jack | Up behind the battery at the rear, forward along the left wall outboard of the carrier, up to the E-stop block under the nose top, then back down to the jack at the front-left (90° plug) |
 | E-stop → **buck** (nose) | Straight down the nose, ahead of the TX2 board |
-| Buck 5 V → hub DC, amp, fan, Kinect (+ its 3.3 V / 1.8 V regulators) | Short runs in the nose and right floor. The fan can also take 5 V from J21 |
+| Buck 5 V → hub DC, amp, Kinect (+ its 3.3 V / 1.8 V regulators) | Short runs in the nose and right floor |
+| Rover board IO4 output → 12 V fan | 2-pin lead from the board in the chassis up to the fan bracket in the nose (red to pin 2, battery +) |
 | TX2 USB3 → hub in | 90° plug at the left edge, down past the battery's front end to the hub's +Y input face |
 | Hub → **RPLidar** | The 7-pin cable plugs into the lidar's underside (left side, 18 mm forward of the tail-left standoff, outer edge in line with it) inside the hat; the wires go down through the slot in the hat floor and the lid, then down behind the TX2 rear edge (ahead of the beam) to the USB adapter and the hub. Leave a service loop: the lid unit lifts off. The plug's depth below the standoffs is still estimated (10 mm) |
 | TX2 micro-USB **OTG** → **ESP32** | From the OTG port on the TX2's left edge, down the left wall, through the left pass-hole, along the raceway and down the driver-board access hole to its USB-C port |
@@ -382,9 +383,9 @@ The pack is a ProRange 12.8 V 6000 mAh **4S LiFePO4 with no BMS** (the "protecte
 
 ## Power: fuse and INA219
 
-Peak draw from a 4S LiFePO4 (≈ 12.8 V) is about 2.8 A: the TX2 plus SSD at about 1.7 A, and the 5 V buck (lidar, ReSpeaker, Kinect lite, amp at full volume, fan, OLED) at about 1.1 A. Switch-on inrush comes on top of that, from the TX2's input and the 1000–2200 µF buffer capacitor. **Use a 5 A time-delay (slow-blow) blade fuse**; 3 A would blow at random. With a 3S pack the currents are about a third higher, so stay at 5 A.
+Peak draw from a 4S LiFePO4 (≈ 12.8 V) is about 2.8 A: the TX2 plus SSD at about 1.7 A, and the 5 V buck (lidar, ReSpeaker, Kinect lite, amp at full volume, OLED) at about 1.1 A. The 12 V fan (about 0.1 A) runs from the rover board, not this line. Switch-on inrush comes on top of that, from the TX2's input and the 1000–2200 µF buffer capacitor. **Use a 5 A time-delay (slow-blow) blade fuse**; 3 A would blow at random. With a 3S pack the currents are about a third higher, so stay at 5 A.
 
-The usual INA219 0.1 Ω shunt tops out around 3.2 A, so a **0.05 Ω shunt** (6.4 A range) gives headroom; set the shunt value in the power node. The OLED (0x3C) and INA219 (0x40) share J21's 3.3 V, SDA and SCL. They draw about 20 mA together, well within what the 3.3 V pin supplies.
+The INA219 keeps its stock **0.1 Ω shunt**, which tops out around 3.2 A (`shunt_ohms: 0.1` in `power.yaml`). That covers the 2.8 A peak with little headroom: switch-on inrush can briefly exceed it, and the power node reports an overflow then. A 0.05 Ω shunt (6.4 A range) would give headroom; set `shunt_ohms` to match if it is ever swapped. The OLED (0x3C) and INA219 (0x40) share J21's 3.3 V, SDA and SCL. They draw about 20 mA together, well within what the 3.3 V pin supplies.
 
 ## Lidar vs Kinect IR
 

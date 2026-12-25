@@ -35,7 +35,7 @@ FAKE_HOST = {
 FAKE_ROS = {
     'rover_v': 11.84, 'esp32': True, 'lidar': True, 'audio': True, 'scan_hz': 7.1,
     'odom_hz': 20.0, 'tx2': {'v': 12.9, 'a': 0.82, 'w': 10.6, 'src': 'external INA219'},
-    'nodes': 6, 'last_log': {'level': 'W', 'node': 'ugv02_driver', 'age': 42.0,
+    'nodes': 6, 'fan': 0.55, 'last_log': {'level': 'W', 'node': 'ugv02_driver', 'age': 42.0,
                              'msg': 'serial read timeout on /dev/ugv_esp32, reconnecting in 2 s'},
 }
 BOOTING_HOST = dict(FAKE_HOST, container=None, uptime_s=21)

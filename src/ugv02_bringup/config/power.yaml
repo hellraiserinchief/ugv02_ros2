@@ -3,8 +3,10 @@ ugv02_power:
     rate: 1.0                   # Hz, for /tx2/battery, /tx2/power_in and /diagnostics
 
     # Built-in TX2 monitors (always on; need the privileged container)
-    low_voltage_warn: 12.0      # V on the supply (external INA219, else VDD_IN);
-                                # 4S LiFePO4 ~12.0 V nearly empty (use ~9.0 for 3S)
+    low_voltage_warn: 12.4      # V on the supply (external INA219, else VDD_IN). The TX2 has
+                                # its own pack, a 4S LiFePO4 with no BMS: warn at 12.4 V, ahead
+                                # of the 11.6-12.0 V low-voltage cutoff board (design README).
+                                # (The rover's 3S 18650 pack is separate: /battery_voltage.)
     temp_warn: 80.0             # C, hottest thermal zone -> WARN
     temp_error: 90.0            # C -> ERROR (TX2 throttles in the mid 90s)
     thermal_ignore: [PMIC-Die, thermal-fan-est]   # fixed / estimated zones

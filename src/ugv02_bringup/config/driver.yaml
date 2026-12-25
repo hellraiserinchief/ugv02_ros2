@@ -14,3 +14,12 @@ ugv02_driver:
     imu_frame: imu_link
     reconnect_period: 1.0
     feedback_timeout: 1.0       # s without T:1001 before re-sending startup commands
+    fan_channel: IO4            # rover board 2-pin output the 12 V fan is on (IO4/IO5; '' = none).
+                                # Pin 2 = battery +, pin 1 = MOSFET-switched -. Duty from /fan/duty.
+                                # Both outputs go in one T:132, so the other one is held at 0
+    fan_timeout: 5.0            # s without /fan/duty before fan_failsafe_duty
+    fan_start_grace: 15.0       # s after startup to wait for the first /fan/duty
+    fan_failsafe_duty: 1.0      # also set when the driver exits (the TX2 keeps heating)
+    fan_refresh: 2.0            # s: T:132 is resent this often (a reset ESP32 boots with it off)
+    fan_kick_s: 2.0             # s at full duty after each (re)connect to the ESP32 (held at
+                                # full while its feedback stays silent: startup is resent each second)
