@@ -1,0 +1,30 @@
+# TX2 status OLED (SH1106 128x64 on J21 I2C, /dev/i2c-1 @0x3C).
+# Shows the boot checklist from early boot, then rotates status screens;
+# ROS data comes from /run/ugv02/status.json (written by ugv02_status in the
+# container). Installed by install_host_config.sh; the code is a copy of
+# src/ugv02_display/ugv02_display in /usr/local/lib/ugv02.
+#
+# Change options: edit ExecStart here and rerun the install script.
+#   --flip                 module mounted upside down
+#   --period 4             seconds per screen
+#   --rover-warn/--rover-crit/--rover-full   rover pack volts (3S Li-ion defaults)
+#   --tx2-warn 12.0        TX2 supply warning (off by default)
+#   --peer ""              don't ping the workstation
+[Unit]
+Description=UGV02 TX2 status OLED
+After=local-fs.target
+# Start before Docker, so the display is up while the rover container starts.
+Before=docker.service
+
+[Service]
+Type=simple
+Environment=PYTHONPATH=/usr/local/lib/ugv02
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m ugv02_display.service --bus 1 --addr 0x3c --controller sh1106 --peer 192.168.1.10
+Restart=always
+RestartSec=5
+# The service draws "Bye" on SIGTERM during shutdown, so give it a moment.
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target

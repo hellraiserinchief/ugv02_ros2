@@ -12,7 +12,7 @@ Step-by-step bringup guides: [`ugv02/README.md`](ugv02/README.md) for the TX2 ro
 | --- | --- | --- |
 | `ugv02/` | Jetson TX2 (L4T r32.7.1, arm64, Docker) | Image with Humble built from source: CycloneDDS, robot_localization, slam_toolbox, Nav2 (headless), rplidar_ros and audio tools |
 | `workstation/` | Operator PC (x86, podman) | RViz2, Nav2 RViz plugins, teleop and joy |
-| `src/` | Mounted into the TX2 container | Custom ROS packages: `ugv02_bringup` (ESP32 serial driver, TX2 power monitor, launch files) |
+| `src/` | Mounted into the TX2 container | Custom ROS packages: `ugv02_bringup` (ESP32 serial driver, TX2 power monitor, launch files), `ugv02_audio` (ReSpeaker), `ugv02_display` (status OLED: host service + ROS status node, see its [README](src/ugv02_display/README.md)) |
 
 ## Rover (Jetson TX2)
 
@@ -42,7 +42,7 @@ sudo ./ugv02/host/install_host_config.sh
 ls -l /dev/ugv_esp32 /dev/rplidar          # symlinks appear once the devices are plugged in
 ```
 
-It installs two things:
+It installs three things:
 - **`99-ugv02-devices.rules`** into `/etc/udev/rules.d/`:
   - It gives the devices stable names: `/dev/ugv_esp32` for the UGV02 board's ESP32 (CH343, `1a86:55d3`, serial `5C37181948`, usually `ttyACM0`) and `/dev/rplidar` for the RPLidar A1 (CP2102, `10c4:ea60`, serial `0001`, usually `ttyUSB0`).
   - It tells ModemManager to leave both ports alone. Otherwise it probes the ESP32 as a modem for a few seconds after every plug-in.
@@ -50,8 +50,9 @@ It installs two things:
   - It stops the lidar motor on plug-in, using `ugv02-lidar-motor` (a copy of `src/ugv02_bringup/ugv02_bringup/lidar_motor.py` in `/usr/local/sbin`). The A1's motor otherwise spins whenever it has USB power.
   - The rules match by serial number. If you replace the ESP32 board or the lidar, update the serial in the rule. `udevadm info -a -n /dev/ttyACM0 | grep serial` shows it.
 - **`docker-wait-for-ssd.conf`** into `/etc/systemd/system/docker.service.d/`. Docker's storage is on the SSD, and without this Docker can start before the SSD is mounted. All images then seem to be missing until Docker is restarted.
+- **`ugv02-oled.service`** into `/etc/systemd/system/`, with a copy of `src/ugv02_display/ugv02_display/` in `/usr/local/lib/ugv02`. It runs the TX2 status OLED (SH1106 at 0x3C on J21, `/dev/i2c-1`) from boot to shutdown: boot checklist, IP and Wi-Fi, both batteries, temperatures, the last ROS warning, and alerts. ROS data comes from `/run/ugv02/status.json`, which the `ugv02_status` node writes; `run_rover.sh` mounts that folder. Rerun the script after changing the display code. Details and the display self-test: [`src/ugv02_display/README.md`](src/ugv02_display/README.md).
 
-To undo: `sudo rm /etc/udev/rules.d/99-ugv02-devices.rules /usr/local/sbin/ugv02-lidar-motor /etc/systemd/system/docker.service.d/wait-for-ssd.conf`, then `sudo udevadm control --reload-rules && sudo systemctl daemon-reload`.
+To undo: `sudo systemctl disable --now ugv02-oled`, then `sudo rm -r /etc/udev/rules.d/99-ugv02-devices.rules /usr/local/sbin/ugv02-lidar-motor /etc/systemd/system/docker.service.d/wait-for-ssd.conf /etc/systemd/system/ugv02-oled.service /usr/local/lib/ugv02`, then `sudo udevadm control --reload-rules && sudo systemctl daemon-reload`.
 
 USB ports on the TX2 dev kit:
 - The UGV02 board has two USB ports. Only one of them goes to the ESP32: the other showed nothing on the TX2.
@@ -231,6 +232,7 @@ If the ESP32 stops streaming for 1 s (for example after a reboot), the driver re
 5. `slam.launch.py` (slam_toolbox async): map with teleop, then save the map from the workstation.
 6. `navigation.launch.py` (Nav2: NavFn/Theta*, DWB/RPP, collision monitor, velocity smoother)
 7. ~~`ugv02_audio`: ReSpeaker DOA/VAD and `/tts/say`~~ (done and tested on hardware; `/audio/raw` streaming and calibrating `doa_offset_deg` still to do)
+8. ~~`ugv02_display`: TX2 status OLED~~ (display, self-test and service tested on hardware)
 
 ## Networking
 

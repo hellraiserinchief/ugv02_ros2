@@ -1,4 +1,5 @@
-"""Rover bringup on the TX2: ESP32 driver, RPLidar, TX2 power/thermal monitor, ReSpeaker audio.
+"""Rover bringup on the TX2: ESP32 driver, RPLidar, TX2 power/thermal monitor, ReSpeaker audio,
+OLED status feed.
 
     ros2 launch ugv02_bringup rover.launch.py                  # real ESP32 + lidar (udev names)
     ros2 launch ugv02_bringup rover.launch.py port:=/dev/ttyACM0 lidar_port:=/dev/ttyUSB0
@@ -6,6 +7,7 @@
     ros2 launch ugv02_bringup rover.launch.py sim:=true        # simulated ESP32, no lidar, no audio
     ros2 launch ugv02_bringup rover.launch.py power:=false     # skip the TX2 power/thermal monitor
     ros2 launch ugv02_bringup rover.launch.py audio:=false     # skip the ReSpeaker node
+    ros2 launch ugv02_bringup rover.launch.py display:=false   # skip the OLED status feed
 """
 import os
 
@@ -92,6 +94,11 @@ def _setup(context):
         actions.append(Node(package='ugv02_audio', executable='ugv02_audio',
                             name='ugv02_audio', output='screen',
                             parameters=[os.path.join(audio_share, 'config', 'audio.yaml')]))
+
+    if _truthy(LaunchConfiguration('display').perform(context)):
+        # Writes /run/ugv02/status.json for the host's ugv02-oled service; never fails the launch.
+        actions.append(Node(package='ugv02_display', executable='ugv02_status',
+                            name='ugv02_status', output='screen'))
     return actions
 
 
@@ -111,5 +118,7 @@ def generate_launch_description():
         DeclareLaunchArgument('audio', default_value='auto',
                               description='start the ReSpeaker DOA/VAD + /tts/say node '
                                           '(ugv02_audio): auto = yes unless sim:=true'),
+        DeclareLaunchArgument('display', default_value='true',
+                              description='write robot status for the TX2 OLED (ugv02_status)'),
         OpaqueFunction(function=_setup),
     ])

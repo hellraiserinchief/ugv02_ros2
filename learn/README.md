@@ -21,6 +21,7 @@ Read them in order the first time. Later ones build on earlier ones.
 | 10 | [Talking to hardware](10-hardware-interfaces.md) | serial ports, the ESP32 JSON protocol, udev, DTR, I2C and sysfs |
 | 11 | [Containers for ROS](11-containers.md) | the Docker/podman setup, mounts, host networking, signals |
 | 12 | [Audio: the ReSpeaker](12-audio-respeaker.md) | ALSA sound cards, channels, DOA and VAD |
+| 13 | [Outside ROS: host services and the status display](13-host-services-and-display.md) | systemd, sharing a folder with the container, `/rosout`, the OLED |
 
 Coming up, with notes added as we build them: URDF and robot_state_publisher, the EKF (`robot_localization`), SLAM (`slam_toolbox`), and Nav2.
 

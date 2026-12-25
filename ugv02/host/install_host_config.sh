@@ -4,6 +4,7 @@
 #   * udev rules: /dev/ugv_esp32 and /dev/rplidar symlinks, ModemManager and
 #     gpsd ignore, lidar motor stopped on plug-in (ugv02-lidar-motor)
 #   * docker.service drop-in: wait for the /mnt/ssd mount before starting
+#   * ugv02-oled.service: the TX2 status OLED (boot checklist, IP, power, alerts)
 #
 #   sudo ./ugv02/host/install_host_config.sh
 set -euo pipefail
@@ -29,6 +30,18 @@ install -d /etc/systemd/system/docker.service.d
 install -m 0644 "$HERE/docker-wait-for-ssd.conf" /etc/systemd/system/docker.service.d/wait-for-ssd.conf
 systemctl daemon-reload
 echo "docker drop-in installed (takes effect from the next boot; no restart needed)"
+
+# Status OLED: a copy of the ROS-free display code, run by systemd with the
+# host's Python 3.6. Rerun this script after changing src/ugv02_display.
+rm -rf /usr/local/lib/ugv02/ugv02_display
+install -d /usr/local/lib/ugv02/ugv02_display
+install -m 0644 "$HERE"/../../src/ugv02_display/ugv02_display/*.py /usr/local/lib/ugv02/ugv02_display/
+install -d /run/ugv02
+install -m 0644 "$HERE/ugv02-oled.service" /etc/systemd/system/ugv02-oled.service
+systemctl daemon-reload
+systemctl enable ugv02-oled.service
+systemctl restart ugv02-oled.service
+echo "ugv02-oled installed and (re)started: journalctl -u ugv02-oled to see its log"
 
 sleep 1
 ls -l /dev/ugv_esp32 /dev/rplidar 2>/dev/null || echo "note: plug in the ESP32 / lidar to see the symlinks"
