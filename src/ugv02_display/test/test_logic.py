@@ -174,3 +174,101 @@ def test_service_boot_gating_and_alert_rotation(tmp_path):
     svc2 = Service(parse_args(['--boot-hold', '5', '--peer', '']))
     svc2.frame(t0, BOOTING_HOST, None, None, svc2.started + 6)
     assert svc2.booted
+
+
+def _svc(tmp_path, *extra):
+    from ugv02_display import service
+    args = service.parse_args(['--status-file', str(tmp_path / 's.json'),
+                               '--shutdown-file', str(tmp_path / 'shutdown.json'),
+                               '--poweroff-marker', str(tmp_path / 'poweroff'),
+                               '--shutdown-countdown', '15'] + list(extra))
+    return service, service.Service(args)
+
+
+def _renew(tmp_path, volts=11.9):
+    """What ugv02_power does every second: replace the file (new inode, new mtime)."""
+    p = tmp_path / 'shutdown.json'
+    tmp = tmp_path / 'shutdown.json.tmp'
+    tmp.write_text('{"voltage": %s}' % volts)
+    os.replace(str(tmp), str(p))
+
+
+def test_low_battery_shutdown_countdown(tmp_path, monkeypatch):
+    service, svc = _svc(tmp_path)
+    calls = []
+
+    class Done(object):
+        returncode = 0
+    monkeypatch.setattr(service.subprocess, 'run', lambda cmd, **kw: calls.append(cmd) or Done())
+    now = time.time()
+    assert svc.check_shutdown(now, 100.0) is None
+    _renew(tmp_path)
+    assert svc.check_shutdown(now, 100.0) == 15.0
+    svc.draw_shutdown(15.0)                      # renders (no display needed)
+    # withdrawn -> cancelled; a new request starts a fresh countdown
+    (tmp_path / 'shutdown.json').unlink()
+    assert svc.check_shutdown(now, 105.0) is None and svc.shutdown_at is None
+    for mono in range(110, 125, 2):              # renewed every couple of seconds
+        _renew(tmp_path)
+        assert svc.check_shutdown(now, float(mono)) == 15.0 - (mono - 110)
+    assert calls == []
+    _renew(tmp_path)
+    assert svc.check_shutdown(now, 125.0) == 0.0
+    assert calls == [['systemctl', 'poweroff']] and (tmp_path / 'poweroff').exists()
+    _renew(tmp_path)
+    svc.check_shutdown(now, 126.0)
+    assert len(calls) == 1                       # only once
+
+
+def test_shutdown_request_must_be_renewed(tmp_path):
+    service, svc = _svc(tmp_path)
+    now = time.time()
+    _renew(tmp_path)
+    assert svc.check_shutdown(now, 0.0) == 15.0
+    # the node died: the file stays but is not replaced -> stale after 5 s (monotonic)
+    assert svc.check_shutdown(now, 4.5) is not None
+    assert svc.check_shutdown(now, 6.0) is None and svc.shutdown_at is None
+    # a leftover file with an old mtime is ignored on first sight, even if the
+    # wall clock later jumps back past it
+    _, svc2 = _svc(tmp_path)
+    old = now - 120
+    os.utime(str(tmp_path / 'shutdown.json'), (old, old))
+    assert svc2.check_shutdown(now, 50.0) is None
+    assert svc2.check_shutdown(old + 1, 51.0) is None
+
+
+def test_poweroff_failure_retries_and_clears_marker(tmp_path, monkeypatch):
+    service, svc = _svc(tmp_path)
+    results = [1, 0]
+    calls = []
+
+    class R(object):
+        def __init__(self, rc):
+            self.returncode = rc
+    monkeypatch.setattr(service.subprocess, 'run',
+                        lambda cmd, **kw: calls.append(cmd) or R(results.pop(0)))
+    now = time.time()
+    _renew(tmp_path)
+    svc.check_shutdown(now, 0.0)
+    _renew(tmp_path)
+    svc.check_shutdown(now, 15.0)                # due: first attempt fails
+    assert len(calls) == 1 and not svc.powering_off
+    assert not (tmp_path / 'poweroff').exists()  # fan fail-safe stays intact
+    _renew(tmp_path)
+    svc.check_shutdown(now, 30.0)                # within 30 s: no retry yet
+    assert len(calls) == 1
+    _renew(tmp_path)
+    svc.check_shutdown(now, 45.5)                # retry succeeds
+    assert len(calls) == 2 and svc.powering_off
+
+
+def test_no_poweroff_mode_never_latches(tmp_path, monkeypatch):
+    service, svc = _svc(tmp_path, '--no-poweroff')
+    monkeypatch.setattr(service.subprocess, 'run', lambda *a, **k: 1 / 0)
+    now = time.time()
+    _renew(tmp_path)
+    svc.check_shutdown(now, 0.0)
+    _renew(tmp_path)
+    assert svc.check_shutdown(now, 20.0) == 0.0
+    (tmp_path / 'shutdown.json').unlink()
+    assert svc.check_shutdown(now, 21.0) is None and svc.shutdown_at is None

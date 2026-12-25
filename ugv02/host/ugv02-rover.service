@@ -28,7 +28,9 @@ ExecStartPre=-/usr/bin/docker rm -f ugv02_ros2
 ExecStart=/mnt/ssd/ugv02_ros2/ugv02/run_rover.sh ros2 launch ugv02_bringup rover.launch.py
 # docker stop sends SIGINT (run_rover.sh sets --stop-signal), so the driver
 # sends its motor stop and the lidar motor is stopped.
-ExecStop=/usr/bin/docker stop -t 20 ugv02_ros2
+# During a power-off (not a reboot), mark it so the driver turns the fan off on
+# exit (otherwise it leaves the fan at its fail-safe 100 %, on the rover's pack).
+ExecStop=/bin/sh -c 'systemctl list-jobs | grep -qE "poweroff.target|halt.target" && touch /run/ugv02/poweroff; /usr/bin/docker stop -t 20 ugv02_ros2'
 TimeoutStartSec=180
 TimeoutStopSec=30
 # Exit codes of a stopped container (SIGINT, SIGKILL, SIGTERM): a normal stop,

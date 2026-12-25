@@ -34,6 +34,31 @@ A rename within one filesystem is **atomic**: a reader sees either the old file 
 
 `/rosout` is worth knowing: it's how `rqt_console` shows every node's log in one place. Levels are numbers: DEBUG 10, INFO 20, WARN 30, ERROR 40, FATAL 50.
 
+## The other direction: asking the host to power off
+
+A container can't power off its host, and it shouldn't be able to. Yet the TX2 pack has no BMS, so when it runs low the TX2 must shut down cleanly before the hardware cutoff (the LVD board) pulls the power. The same shared folder solves it, this time carrying a **request** from the container to the host:
+
+1. **The container asks.** `ugv02_power` smooths the supply voltage. When it stays below `shutdown_voltage` (12.0 V) for 30 s, the node writes `/run/ugv02/shutdown.json` (atomically, as above) and **rewrites it every second**.
+2. **The host acts.** `ugv02-oled` runs as root on the host. It sees a **fresh** request and counts down 15 s on the OLED (`LOW BATT 11.9V off in 12s`). Then it touches `/run/ugv02/poweroff` and runs `systemctl poweroff`.
+3. **Freshness is the cancel button.** If the voltage climbs back above 12.3 V (a charger connected to the pack), the node deletes the file. If the node stops, it deletes the file on its way out; if it crashes, the file stops being rewritten and goes stale after 5 s. Either way the host cancels (unless the countdown has already run out). The request is the same kind of **heartbeat** as `/fan/duty` and `/cmd_vel` (note 14): the host acts on a live, repeated request, never on a file that merely exists.
+4. **Side effects at power-off.** systemd stops `ugv02-rover`, whose `ExecStop` touches the same marker when the system is powering off or halting (not rebooting). The driver sees the marker on exit and turns the rover-powered fan **off**, instead of its "container stopped" fail-safe of 100 %.
+
+Two safety ideas show here:
+- **Least privilege:** the container only asks; the root service decides.
+- **Defence in depth:** software shutdown at 12.0 V, with the hardware LVD at 11.8 V behind it (see `ugv02/design/power/lvd.md`).
+
+The host side only exists once you rerun `sudo ./ugv02/host/install_host_config.sh`: the service runs an installed copy from `/usr/local/lib/ugv02`, and the rover unit gets the new `ExecStop`. Until then the request file is written but nothing acts on it.
+
+Try it safely, with no real shutdown: stop the service (`sudo systemctl stop ugv02-oled`), then run it by hand in "display only" mode:
+
+```bash
+sudo PYTHONPATH=src/ugv02_display python3 -m ugv02_display.service --no-poweroff &
+# fake a fresh request for 10 s (shorter than the 15 s countdown):
+for i in $(seq 10); do echo '{"voltage": 11.9}' | sudo tee /run/ugv02/shutdown.json >/dev/null; sleep 1; done
+sudo rm /run/ugv02/shutdown.json     # the countdown cancels
+sudo kill %1; sudo systemctl start ugv02-oled
+```
+
 ## Where it is in this repo
 
 - **Host side:**

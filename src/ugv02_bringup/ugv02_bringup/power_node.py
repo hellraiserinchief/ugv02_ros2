@@ -14,9 +14,15 @@ Publishes:
   /tx2/temperature sensor_msgs/Temperature  hottest thermal zone not in thermal_ignore
                                             (drives ugv02_fan)
   /diagnostics    diagnostic_msgs/DiagnosticArray  every rail, every thermal zone
+
+Clean shutdown: if the smoothed supply voltage stays below shutdown_voltage
+for shutdown_delay seconds, it writes shutdown_file (in /run/ugv02, shared with
+the host) and keeps it fresh; the host's ugv02-oled service counts down and
+powers the TX2 off. If the voltage recovers, the file is removed (host cancels).
 """
 
 import math
+import time
 
 import rclpy
 from rclpy.executors import ExternalShutdownException
@@ -28,6 +34,7 @@ from std_msgs.msg import Float32
 
 from ugv02_bringup import tegra_power
 from ugv02_bringup.ina219 import Ina219
+from ugv02_bringup.low_battery import LowBattery, remove_request, write_request
 
 # DiagnosticStatus.level is a `byte` field: rclpy wants bytes, not int.
 OK, WARN, ERROR = DiagnosticStatus.OK, DiagnosticStatus.WARN, DiagnosticStatus.ERROR
@@ -53,6 +60,15 @@ class Ugv02Power(Node):
         self.temp_error = p('temp_error', 90.0).value
         self.thermal_ignore = list(p('thermal_ignore', ['PMIC-Die', 'thermal-fan-est']).value)
         self.frame_id = p('frame_id', 'base_link').value
+        self.shutdown_file = p('shutdown_file', '/run/ugv02/shutdown.json').value
+        self.low = LowBattery(shutdown_v=float(p('shutdown_voltage', 12.0).value),
+                              delay_s=float(p('shutdown_delay', 30.0).value))
+        self.request_warned = False
+        self.last_source = None
+        remove_request(self.shutdown_file)   # a leftover from an earlier run is not ours
+        if self.low.enabled:
+            self.get_logger().info('clean shutdown below %.2f V for %.0f s (%s)'
+                                   % (self.low.shutdown_v, self.low.delay_s, self.shutdown_file))
 
         self.ina = None
         if self.use_ina219:
@@ -71,6 +87,7 @@ class Ugv02Power(Node):
         self.temp_pub = self.create_publisher(Temperature, 'tx2/temperature', 10)
         self.diag_pub = self.create_publisher(DiagnosticArray, 'diagnostics', 10)
         self.create_timer(1.0 / self.rate, self.tick)
+        self.create_timer(1.0, self._write_request)   # the host needs it fresh, whatever `rate` is
 
     # ----------------------------------------------------------------- INA219
     def _open_ina219(self):
@@ -119,6 +136,7 @@ class Ugv02Power(Node):
             supply = (v, a, tegra_power.INPUT_RAIL, False)
         if supply is not None:
             self.battery_pub.publish(self._battery_msg(stamp, supply))
+            self._check_low_battery(supply)
 
         diag = DiagnosticArray()
         diag.header.stamp = stamp
@@ -134,6 +152,34 @@ class Ugv02Power(Node):
             self.temp_pub.publish(temp)
         diag.status.append(self._thermal_status(thermal, hottest))
         self.diag_pub.publish(diag)
+
+    def _check_low_battery(self, supply):
+        volts, _amps, source, _overflow = supply
+        action = self.low.update(volts, time.monotonic())
+        if action == 'request':
+            self.get_logger().error(
+                'TX2 battery %.2f V below %.2f V for %.0f s: requesting a clean shutdown'
+                % (self.low.volts, self.low.shutdown_v, self.low.delay_s))
+        elif action == 'cancel':
+            remove_request(self.shutdown_file)
+            self.get_logger().warn('TX2 battery recovered (%.2f V): shutdown request withdrawn'
+                                   % self.low.volts)
+        self.last_source = source
+        self._write_request()
+
+    def _write_request(self):
+        if self.low.requested:
+            # Rewritten every second: the host acts only on a fresh file.
+            try:
+                write_request(self.shutdown_file, {
+                    'reason': 'low battery', 'voltage': round(self.low.volts, 2),
+                    'threshold': self.low.shutdown_v, 'source': self.last_source})
+                self.request_warned = False
+            except (OSError, IOError) as e:
+                if not self.request_warned:
+                    self.get_logger().error('cannot write %s (%s): no clean shutdown! '
+                                            'is /run/ugv02 mounted?' % (self.shutdown_file, e))
+                    self.request_warned = True
 
     def _battery_msg(self, stamp, supply):
         volts, amps, source, overflow = supply
@@ -173,6 +219,9 @@ class Ugv02Power(Node):
                                        throttle_duration_sec=30.0)
             elif overflow:
                 st.level, st.message = WARN, 'external INA219 overflow (beyond shunt range)'
+            if self.low.requested:
+                st.level = ERROR
+                st.message = 'battery %.2f V: clean shutdown requested' % self.low.volts
         for name, v, a, w in rails:
             st.values.append(_kv(name, '%.2f V  %.3f A  %.2f W' % (v, a, w)))
         return st
@@ -195,6 +244,9 @@ class Ugv02Power(Node):
         return st
 
     def destroy_node(self):
+        # The host must not power off on a request nobody renews any more (e.g. the
+        # container was stopped mid-countdown: the fan would be left at its fail-safe).
+        remove_request(self.shutdown_file)
         if self.ina is not None:
             self.ina.close()
         super().destroy_node()

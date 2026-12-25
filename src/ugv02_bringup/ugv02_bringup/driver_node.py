@@ -8,9 +8,13 @@ output (fan_channel: IO4 or IO5) with {"T":132}. The command is repeated every
 fan_refresh seconds, so a reset ESP32 (which boots with the output off) gets it
 back. No /fan/duty for fan_timeout (or none at all within fan_start_grace of
 startup), and this node exiting, set fan_failsafe_duty: the TX2 keeps heating
-after the container stops. fan_channel '' leaves both outputs alone.
+after the container stops. Exiting because the TX2 is powering off (the host
+wrote poweroff_marker) turns the fan off instead: it runs from the rover pack
+and would otherwise drain it with nothing left to cool. fan_channel '' leaves
+both outputs alone.
 """
 
+import os
 import threading
 import time
 
@@ -66,6 +70,7 @@ class Ugv02Driver(Node):
         self.fan_start_grace = p('fan_start_grace', 15.0).value
         self.fan_refresh = p('fan_refresh', 2.0).value
         self.fan_kick_s = p('fan_kick_s', 2.0).value
+        self.poweroff_marker = p('poweroff_marker', '/run/ugv02/poweroff').value
 
         if self.cmd_mode not in ('ros', 'wheel'):
             raise ValueError("cmd_mode must be 'ros' or 'wheel'")
@@ -337,7 +342,9 @@ class Ugv02Driver(Node):
         self.running = False
         self.send_velocity(0.0, 0.0)
         if self.fan_channel:
-            self.io[self.fan_channel] = self.duty_level(self.fan_failsafe_duty)
+            powering_off = bool(self.poweroff_marker) and os.path.exists(self.poweroff_marker)
+            duty = 0.0 if powering_off else self.fan_failsafe_duty
+            self.io[self.fan_channel] = self.duty_level(duty)
             self.write(protocol.encode_io_pwm(self.io['IO4'], self.io['IO5']))
         try:
             self.reader.join(timeout=1.0)

@@ -21,5 +21,6 @@ ugv02_driver:
     fan_start_grace: 15.0       # s after startup to wait for the first /fan/duty
     fan_failsafe_duty: 1.0      # also set when the driver exits (the TX2 keeps heating)
     fan_refresh: 2.0            # s: T:132 is resent this often (a reset ESP32 boots with it off)
+    poweroff_marker: /run/ugv02/poweroff   # exists while the TX2 powers off: fan off on exit
     fan_kick_s: 2.0             # s at full duty after each (re)connect to the ESP32 (held at
                                 # full while its feedback stays silent: startup is resent each second)

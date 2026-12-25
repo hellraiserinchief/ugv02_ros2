@@ -6,9 +6,16 @@ rotates through the screens, inserting an alert screen while any alert is
 active. ROS data comes from the status file the ugv02_status node writes
 into /run/ugv02 (a folder mounted into the container).
 
+Clean low-battery shutdown: ugv02_power (in the container) keeps
+/run/ugv02/shutdown.json fresh while the TX2 pack is too low. This service,
+being root on the host, shows a countdown and then writes the poweroff marker
+(so the driver turns the fan off instead of its fail-safe) and runs
+systemctl poweroff. A request that disappears or goes stale cancels it.
+
     sudo PYTHONPATH=src/ugv02_display python3 -m ugv02_display.service --help
 """
 import argparse
+import json
 import os
 import signal
 import subprocess
@@ -45,6 +52,14 @@ def parse_args(argv=None):
     ap.add_argument('--tx2-warn', type=float, default=None, help='TX2 supply V (off by default)')
     ap.add_argument('--temp-warn', type=float, default=80.0)
     ap.add_argument('--temp-crit', type=float, default=90.0)
+    ap.add_argument('--shutdown-file', default='/run/ugv02/shutdown.json',
+                    help='low-battery shutdown request from ugv02_power ("" = ignore)')
+    ap.add_argument('--shutdown-countdown', type=float, default=15.0,
+                    help='seconds of on-screen warning before powering off')
+    ap.add_argument('--poweroff-marker', default='/run/ugv02/poweroff',
+                    help='touched just before powering off (the driver then stops the fan)')
+    ap.add_argument('--no-poweroff', action='store_true',
+                    help='show the low-battery countdown but never power off')
     return ap.parse_args(argv)
 
 
@@ -77,6 +92,17 @@ class Service(object):
         self.started = time.monotonic()   # not wall time: NTP can jump the clock at boot
         self.booted = False
         self.running = True
+        # A request counts only while ugv02_power keeps replacing the file (every 1 s).
+        # The countdown must outlast that window, so one stray sighting can't power off.
+        self.fresh_s = 5.0
+        self.countdown = max(float(args.shutdown_countdown), self.fresh_s + 1.0)
+        self.shutdown_at = None     # monotonic deadline while a request is active
+        self.shutdown_info = None
+        self.powering_off = False   # systemctl poweroff succeeded
+        self.poweroff_retry_at = 0.0
+        self.no_poweroff_logged = False
+        self.req_sig = None         # (inode, mtime_ns) of the request file last seen
+        self.req_changed = None     # monotonic time it last changed
 
     def open_display(self):
         if self.dev is not None:
@@ -139,6 +165,92 @@ class Service(object):
             dict(screens.SCREENS)[name](fb, host, ros, bool(alerts), now)
         return name
 
+    def read_shutdown_request(self, now, mono):
+        """The request dict if the file exists and is fresh, else None.
+
+        ugv02_power replaces the file every second. Freshness is judged on the
+        monotonic clock (the file must have changed within fresh_s, 5 s), because the
+        wall clock can jump at boot or when NTP corrects it. A file seen for the
+        first time must also have a recent mtime."""
+        path = self.args.shutdown_file
+        if not path:
+            return None
+        try:
+            st = os.stat(path)
+        except OSError:
+            self.req_sig = None
+            return None
+        sig = (st.st_ino, st.st_mtime_ns)
+        if sig != self.req_sig:
+            first = self.req_sig is None
+            self.req_sig = sig
+            self.req_changed = mono if (not first or abs(now - st.st_mtime) <= self.fresh_s) else None
+        if self.req_changed is None or mono - self.req_changed > self.fresh_s:
+            return None
+        try:
+            with open(path) as f:
+                data = json.load(f)
+        except (OSError, IOError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def check_shutdown(self, now, mono):
+        """Track the request; returns seconds left (or None when no request). Powers off at 0."""
+        if self.powering_off:
+            return 0.0              # keep showing "powering off" until systemd stops us
+        req = self.read_shutdown_request(now, mono)
+        if req is None:
+            if self.shutdown_at is not None:
+                log('low-battery shutdown cancelled (request withdrawn or stale)')
+                self.shutdown_at = None
+                self.no_poweroff_logged = False
+            return None
+        if self.shutdown_at is None:
+            self.shutdown_at = mono + self.countdown
+            log('low-battery shutdown requested: %s; powering off in %.0f s'
+                % (req, self.countdown))
+        self.shutdown_info = req
+        left = self.shutdown_at - mono
+        if left <= 0 and mono >= self.poweroff_retry_at:
+            if self.args.no_poweroff:
+                if not self.no_poweroff_logged:
+                    log('low-battery shutdown due, but --no-poweroff is set')
+                    self.no_poweroff_logged = True
+            elif self.poweroff():
+                self.powering_off = True
+            else:
+                self.poweroff_retry_at = mono + 30.0
+        return max(0.0, left)
+
+    def poweroff(self):
+        """Touch the marker and run systemctl poweroff. True if it was accepted."""
+        try:
+            with open(self.args.poweroff_marker, 'w') as f:
+                f.write('low battery\n')
+        except (OSError, IOError) as e:
+            log('cannot write %s (%s)' % (self.args.poweroff_marker, e))
+        log('low battery: systemctl poweroff')
+        try:
+            ok = subprocess.run(['systemctl', 'poweroff'], timeout=10.0).returncode == 0
+        except (OSError, subprocess.SubprocessError) as e:
+            log('systemctl poweroff failed: %s' % e)
+            ok = False
+        if not ok:
+            log('poweroff was not accepted; retrying in 30 s while the request stays fresh')
+            try:   # without a shutdown, a later container stop must keep the fan fail-safe
+                os.remove(self.args.poweroff_marker)
+            except OSError:
+                pass
+        return ok
+
+    def draw_shutdown(self, left):
+        info = self.shutdown_info or {}
+        volts = info.get('voltage')
+        self.fb.clear()
+        screens.draw_message(self.fb, 'LOW BATT',
+                             ('%.1fV ' % volts if isinstance(volts, (int, float)) else '')
+                             + ('off in %ds' % int(left + 0.999) if left > 0 else 'powering off'))
+
     def run(self):
         try:
             os.makedirs(os.path.dirname(self.args.status_file), exist_ok=True)
@@ -148,6 +260,9 @@ class Service(object):
         retry_at = 0.0
         while self.running:
             now = time.time()
+            # First, and whether or not a display is present: a dead OLED must not
+            # stop the low-battery shutdown.
+            left = self.check_shutdown(now, time.monotonic())
             if self.dev is None:
                 if now < retry_at:
                     time.sleep(0.5)
@@ -158,6 +273,12 @@ class Service(object):
                 self.fb.clear()
                 screens.draw_message(self.fb, 'UGV02', 'starting up' + '…')
                 self.show()
+            if left is not None:
+                self.draw_shutdown(left)
+                if self.dev is not None:
+                    self.show()
+                time.sleep(0.5)
+                continue
             host = self.info.collect()
             ros, age = read_status(self.args.status_file, self.args.ros_stale)
             self.frame(now, host, ros, age)

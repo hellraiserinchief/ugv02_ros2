@@ -14,9 +14,9 @@
 **Safety notes:**
 - **The E-stop doesn't cut the motors.** It cuts the TX2 and the 5 V rail. The rover pack keeps the driver board alive, and the motors stop only when the ESP32 stops getting commands (the stock firmware's heartbeat, `HEART_BEAT_DELAY` 3000 ms in Waveshare's `ugv_config.h`). To stop the wheels at once, the E-stop would also have to break the rover pack's line. A second contact block doesn't fit: the design measured room for one, and the body already hangs over the TX2. Instead, the NC loop could drive a relay or a P-MOSFET switch in the rover's battery lead.
 - **The E-stop hard-cuts the TX2.** That's an unclean shutdown, with some risk to the eMMC and SSD filesystems. Use it for emergencies; shut down normally otherwise.
-- **The LVD board must be a relay or high-side type** (it switches the + line and shares ground, as drawn). Many cheap boards switch the − side instead. With one of those, the INA219 and the ground layout need redrawing.
+- **U1 can be built from parts on hand:** [lvd.md](lvd.md) is a high-side design with an MCP6002, an FQU11P06 and an FQP30N06L (cut 11.8 V, restore 12.8 V). A bought **LVD board must be a relay or high-side type** (it switches the + line and shares ground, as drawn). Many cheap boards switch the − side instead. With one of those, the INA219 and the ground layout need redrawing.
 - **Ground between the packs:** the drawing joins them only through the USB cable (TX2 → ESP32). `ugv02/extra.txt` lists a separate ground jumper between the LiFePO4 − and the driver board; choose one. A single USB ground is enough for the data link; a second wire forms a ground loop.
-- **No BMS:** the LVD board is the only hardware over-discharge protection. `ugv02_power` warns below 12.4 V on `/tx2/battery`.
+- **No BMS:** the LVD board is the only hardware over-discharge protection. `ugv02_power` warns below 12.4 V on `/tx2/battery` and, below 12.0 V for 30 s, asks the host to power the TX2 off cleanly (a 15 s countdown on the OLED), ahead of the LVD.
 - **Breaker type:** F1 must be time-delay. The TX2's input and C1 draw a large inrush at switch-on.
 
 **On the bench (now):** the TX2 runs from its 19 V mains adapter in the same DC jack, so none of this chain is wired yet, and `/tx2/battery` shows the adapter (about 19 V, from `VDD_IN`).

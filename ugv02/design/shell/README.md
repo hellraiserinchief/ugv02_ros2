@@ -378,7 +378,7 @@ The pack is a ProRange 12.8 V 6000 mAh **4S LiFePO4 with no BMS** (the "protecte
 
 **No BMS means nothing protects the cells from over-discharge.**
 - **Hardware:** fit an adjustable **low-voltage cutoff (LVD) board** after the fuse, set to **11.6–12.0 V** (2.9–3.0 V per cell). It also cuts the hub, buck and amp, which software can't.
-- **Software:** the power node should warn at about 12.4 V and shut the TX2 down at about 12.0 V (from the INA219's bus voltage), before the LVD trips.
+- **Software:** the power node warns below 12.4 V and, below 12.0 V for 30 s, has the host power the TX2 off cleanly (15 s countdown on the OLED), before the LVD trips. A DIY LVD from on-hand parts is in `../power/lvd.md`.
 - **Balance:** the INA219 sees only the pack total, so the B6 mini's balance charge is what keeps the cells even. Balance-charge every time.
 
 ## Power: fuse and INA219

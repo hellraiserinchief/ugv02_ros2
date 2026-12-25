@@ -62,7 +62,7 @@ text(268, RAIL - 32, 'F1', 'tb', 'middle'); text(268, RAIL + 28, '5 A push-butto
 line(296, RAIL, 340, RAIL)
 
 # --- U1 LVD board
-box(340, RAIL - 40, 130, 95, 'U1  LVD cutoff', ['adjustable, ≥ 5 A', 'cut at 11.6–12.0 V', '(2.9–3.0 V/cell)', 'relay / high-side type'])
+box(340, RAIL - 40, 130, 95, 'U1  LVD cutoff', ['adjustable, ≥ 5 A', 'cut at 11.6–12.0 V', '(2.9–3.0 V/cell)', 'DIY high-side: lvd.md'])
 line(470, RAIL, 520, RAIL)
 line(405, RAIL + 55, 405, GND); dot(405, GND)
 
