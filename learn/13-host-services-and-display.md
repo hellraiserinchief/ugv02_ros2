@@ -49,14 +49,15 @@ Two safety ideas show here:
 
 The host side only exists once you rerun `sudo ./ugv02/host/install_host_config.sh`: the service runs an installed copy from `/usr/local/lib/ugv02`, and the rover unit gets the new `ExecStop`. Until then the request file is written but nothing acts on it.
 
-Try it safely, with no real shutdown: stop the service (`sudo systemctl stop ugv02-oled`), then run it by hand in "display only" mode:
+Try it safely, with no real shutdown: stop the service (`sudo systemctl stop ugv02-oled`), then run it by hand in "display only" mode. Only one program may drive the OLED at a time; two at once give a jumbled screen, so always finish with the `pkill` line:
 
 ```bash
 sudo PYTHONPATH=src/ugv02_display python3 -m ugv02_display.service --no-poweroff &
 # fake a fresh request for 10 s (shorter than the 15 s countdown):
 for i in $(seq 10); do echo '{"voltage": 11.9}' | sudo tee /run/ugv02/shutdown.json >/dev/null; sleep 1; done
 sudo rm /run/ugv02/shutdown.json     # the countdown cancels
-sudo kill %1; sudo systemctl start ugv02-oled
+sudo pkill -f "ugv02_display.service --no-poweroff"   # not "sudo kill %1": sudo can't see shell job numbers
+sudo systemctl start ugv02-oled
 ```
 
 ## Where it is in this repo
