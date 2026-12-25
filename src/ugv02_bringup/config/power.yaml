@@ -4,12 +4,12 @@ ugv02_power:
 
     # Built-in TX2 monitors (always on; need the privileged container)
     low_voltage_warn: 12.4      # V on the supply (external INA219, else VDD_IN). The TX2 has
-                                # its own pack, a 4S LiFePO4 with no BMS: warn at 12.4 V, ahead
-                                # of the 11.6-12.0 V low-voltage cutoff board (design README).
+                                # its own pack, a 4S LiFePO4 with a Daly BMS: warn at 12.4 V,
+                                # ahead of the shutdown, LVD and BMS (design/power/README.md).
                                 # (The rover's 3S 18650 pack is separate: /battery_voltage.)
     shutdown_voltage: 12.0      # V: below this (smoothed) for shutdown_delay -> clean TX2
                                 # power-off via the host's ugv02-oled service. 0.0 = off.
-                                # Must sit above the LVD board's cut (~11.8 V)
+                                # Must sit above the optional LVD board's cut (~11.8 V)
     shutdown_delay: 30.0        # s continuously low before requesting it
     shutdown_file: /run/ugv02/shutdown.json   # shared with the host (run_rover.sh mount)
     temp_warn: 80.0             # C, hottest thermal zone -> WARN

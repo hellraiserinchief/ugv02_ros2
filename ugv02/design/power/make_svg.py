@@ -6,7 +6,7 @@ import sys
 if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1].startswith('-')):
     sys.exit('usage: make_svg.py [output.svg]   (default: tx2_power.svg next to this script)')
 OUT = sys.argv[1] if len(sys.argv) == 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tx2_power.svg')
-W, H = 1500, 1025
+W, H = 1500, 1045
 out = []
 def a(s): out.append(s)
 def line(x1, y1, x2, y2, cls='w'): a('<line x1="%g" y1="%g" x2="%g" y2="%g" class="%s"/>' % (x1, y1, x2, y2, cls))
@@ -36,7 +36,7 @@ a('''<style>
 .lbl{font-size:12px;fill:#c0392b;font-weight:bold} .h{font-size:22px;font-weight:bold;fill:#111}
 </style>''')
 a('<rect width="100%" height="100%" fill="white"/>')
-text(30, 38, 'UGV02 — TX2 power (own 4S LiFePO4 pack) · planned wiring', 'h')
+text(30, 38, 'UGV02 — TX2 power (own 4S LiFePO4 pack + Daly BMS) · planned wiring', 'h')
 text(30, 60, 'Rover motors and ESP32 run from the rover\'s separate 3S 18650 pack (bottom left). Values from ugv02/design/shell/README.md. Not to scale.', 'ts')
 
 # --- BT1 battery (vertical, + at top)
@@ -44,14 +44,23 @@ bx = 70
 line(bx, RAIL, bx, 300)
 for i, (w, y) in enumerate([(36, 300), (18, 310), (36, 320), (18, 330)]):
     line(bx - w / 2, y, bx + w / 2, y, 'sym')
-line(bx, 330, bx, GND)
+line(bx, 330, bx, 343); line(bx, 383, bx, 405)
+a('<circle cx="%g" cy="352" r="9" class="sym"/><circle cx="%g" cy="374" r="9" class="sym"/>' % (bx, bx))
+text(bx - 14, 368, 'J1', 'tb', 'end')
 text(bx - 2, 293, '+', 'lbl', 'end')
-box(95, 270, 150, 95, 'BT1  4S LiFePO4', ['12.8 V nominal, 6 Ah', '14.4 V full · NO BMS', 'balance lead: JST-XH 5p', '(charger only)'])
+text(bx - 4, 402, 'B−', 'lbl', 'end')
+box(95, 270, 150, 95, 'BT1  4S LiFePO4', ['12.8 V nominal, 6 Ah', '14.4 V full (LiFe 4S)', 'balance lead: JST-XH 5p', 'no BMS inside'])
+# BMS on the − leg (common port: P− is the ground for everything after it)
+box(20, 405, 175, 95, 'BMS  Daly 4S 10 A', ['LiFePO4, common port', 'switches the − side', 'cell limits: see label', 'B− in · P− out'])
+pl([(150, 365), (150, 385), (215, 385), (215, 452), (195, 452)], 'usb')
+text(222, 430, 'sense: balance', 'ts'); text(222, 444, 'lead B0–B4', 'ts')
+line(bx, 500, bx, GND)
+text(bx - 4, 520, 'P−', 'lbl', 'end')
 
 # --- J1 barrel junction (power-off / charge disconnect)
 line(bx, RAIL, 150, RAIL)
 a('<circle cx="160" cy="%g" r="9" class="sym"/><circle cx="182" cy="%g" r="9" class="sym"/>' % (RAIL, RAIL))
-text(171, RAIL - 22, 'J1', 'tb', 'middle'); text(171, RAIL + 30, 'barrel junction', 'ts', 'middle'); text(171, RAIL + 44, '(unplug = off)', 'ts', 'middle')
+text(171, RAIL - 22, 'J1', 'tb', 'middle'); text(171, RAIL + 30, 'barrel junction', 'ts', 'middle'); text(171, RAIL + 44, '(+ and − legs)', 'ts', 'middle')
 line(191, RAIL, 240, RAIL)
 
 # --- F1 push-button resettable breaker
@@ -62,7 +71,7 @@ text(268, RAIL - 32, 'F1', 'tb', 'middle'); text(268, RAIL + 28, '5 A push-butto
 line(296, RAIL, 340, RAIL)
 
 # --- U1 LVD board
-box(340, RAIL - 40, 130, 95, 'U1  LVD cutoff', ['adjustable, ≥ 5 A', 'cut at 11.6–12.0 V', '(2.9–3.0 V/cell)', 'DIY high-side: lvd.md'])
+box(340, RAIL - 40, 130, 95, 'U1  LVD (optional)', ['high-side, ≥ 5 A', 'cut ≈ 11.8 V', 'BMS guards the cells', 'DIY: lvd.md'], 'opt')
 line(470, RAIL, 520, RAIL)
 line(405, RAIL + 55, 405, GND); dot(405, GND)
 
@@ -92,7 +101,7 @@ dot(820, RAIL); text(826, RAIL - 8, '+BATT_SW', 'lbl')
 line(860, RAIL, 860, 215)
 line(842, 215, 878, 215, 'sym'); a('<path d="M842,229 Q860,221 878,229" class="sym"/>')
 line(860, 225, 860, GND); dot(860, RAIL); dot(860, GND)
-text(850, 262, 'C1  1000–2200 µF, 25 V', 'ts', 'end'); text(850, 276, 'brown-out buffer (adds switch-on inrush)', 'ts', 'end')
+text(850, 262, 'C1  optional, leave out: 470 µF only if', 'ts', 'end'); text(850, 276, 'the TX2 resets on load steps (adds inrush)', 'ts', 'end')
 
 # --- TX2 box
 line(820, RAIL, 1060, RAIL)
@@ -128,7 +137,6 @@ box(660, 440, 170, 70, 'OLED SH1106 1.3"', ['I²C @0x3C, 3.3 V', 'ugv02-oled ser
 line(720, 395, 720, 440, 'v33'); line(735, 405, 735, 440, 'i2c'); line(750, 415, 750, 440, 'i2c')
 dot(720, 395); dot(735, 405); dot(750, 415)
 text(870, 390, '3.3 V', 'ts'); text(870, 403 - 1, '', 'ts'); text(905, 401, 'SDA', 'ts'); text(905, 428, 'SCL', 'ts')
-text(395, 420, 'INA219 VCC/SDA/SCL from J21;', 'ts', 'end'); text(395, 434, 'INA219, OLED and J21 pin 6', 'ts', 'end'); text(395, 448, 'grounds go to the ground rail', 'ts', 'end')
 line(630, 330, 645, 330, 'g'); line(645, 330, 645, GND, 'g'); dot(645, GND)
 line(830, 490, 845, 490, 'g'); line(845, 490, 845, GND, 'g'); dot(845, GND)
 line(1080, 323, 1050, 323, 'g'); line(1050, 323, 1050, GND, 'g'); dot(1050, GND)
@@ -154,7 +162,7 @@ line(1150, 785, 1080, 785, 'v33'); line(1150, 855, 1080, 855, 'v18')
 box(940, 760, 140, 120, 'Kinect lite', ['5 V (above)', '3.3 V ←', '1.8 V ←', 'all on the', 'Kinect bracket'])
 
 # --- ground rail
-line(60, GND, 1230, GND, 'g'); gnd(640, GND); text(650, GND + 30, 'GND (battery −)', 'ts')
+line(60, GND, 1230, GND, 'g'); gnd(640, GND); text(650, GND + 30, 'GND = BMS P− (never B−)', 'ts')
 dot(bx, GND)
 
 # --- rover side
@@ -164,21 +172,23 @@ text(48, 708, '• IO4 2-pin: pin 2 = pack +, pin 1 = MOSFET-switched −', 'ts'
 text(48, 726, '   → 12 V 40 mm fan, PWM via {"T":132,"IO4":0–255}', 'ts')
 text(48, 744, '• Rover power switch + charge port on the rear I/O plate', 'ts')
 text(48, 768, '• Its ground meets the TX2 ground through the USB cable', 'ts')
-text(48, 786, '   (TX2 OTG → ESP32). No other wire joins the two packs.', 'ts')
+text(48, 786, '   (TX2 OTG → ESP32). Any extra link: to P−, never B−.', 'ts')
 text(48, 810, '• E-stop does NOT cut the motors: they stop when the ESP32', 'ts')
 text(48, 828, '   stops hearing commands (firmware heartbeat, 3 s default).', 'ts')
 text(48, 852, '• E-stop hard-cuts the TX2: an unclean shutdown.', 'ts')
 pl([(1292, 345), (1292, 600), (470, 600), (470, 700), (450, 700)], 'usb'); text(480, 618, 'USB OTG → ESP32 (data, VBUS 5 V, ground)', 'ts')
 
 # --- notes
-a('<rect x="470" y="915" width="1010" height="98" rx="6" class="note"/>')
+a('<rect x="470" y="905" width="1010" height="130" rx="6" class="note"/>')
 for i, s in enumerate([
-    'Order on the + line (design cable plan): BT1 → J1 → F1 → U1 LVD → INA219 shunt → S1 E-stop → +BATT_SW → TX2 jack (with C1) and buck. Peak ≈ 2.8 A at 12.8 V.',
+    '+ line: BT1 + → J1 → F1 → U1 LVD (optional) → INA219 shunt → S1 E-stop → +BATT_SW → TX2 jack and buck. − line: BT1 − → J1 → BMS B−; BMS P− is the GND rail. Peak ≈ 2.8 A.',
+    'BMS: robot side of J1. Plug J1, then the balance lead; OFF = pull the balance lead first, then J1 (never J1 alone). XT30 on P+/P− for wake-up/charge.',
     'Bench / now: the TX2 runs from its 19 V mains adapter in the same DC jack, so none of this chain is in circuit and /tx2/battery reads ≈ 19 V (VDD_IN).',
-    'F1: a push-button thermal breaker resets by pressing it; a blade fuse must be replaced. Both must be time-delay types for the TX2 + C1 inrush.',
-    'Software: ugv02_power warns below 12.4 V (power.yaml), ahead of the LVD. INA219 and OLED share J21 3.3 V/I²C (~20 mA). Wire colours: red battery, orange 5 V, purple 3.3 V, teal 1.8 V.',
+    'F1: a push-button thermal breaker resets by pressing it; a blade fuse must be replaced. Both must be time-delay types for the switch-on inrush.',
+    'Software: ugv02_power warns below 12.4 V and asks the host for a clean power-off below 12.0 V (30 s), ahead of the LVD and BMS.',
+    'INA219 and OLED share J21 3.3 V/I²C (~20 mA); their grounds go to the GND rail. Wire colours: red battery, orange 5 V, purple 3.3 V, teal 1.8 V; dotted grey: USB and BMS sense.',
     ]):
-    text(482, 935 + i * 21, s, 'ts')
+    text(482, 925 + i * 20, s, 'ts')
 a('</svg>')
 import re
 STY = {

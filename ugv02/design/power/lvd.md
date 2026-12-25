@@ -1,15 +1,17 @@
 # U1: a DIY low-voltage disconnect (LVD) for the TX2 pack
 
-The TX2's 4S LiFePO4 has no BMS. This board cuts the whole TX2 side off the battery when the pack falls to about **11.8 V** (2.95 V per cell), and reconnects above about **12.8 V**. It sits between F1 and the INA219 in [the power diagram](tx2_power.svg).
+This board cuts the whole TX2 side off the battery when the pack falls to about **11.8 V** (2.95 V per cell), and reconnects above about **12.8 V**. It sits between F1 and the INA219 in [the power diagram](tx2_power.svg).
 
-It's the **last** line of defence. Software acts first: `ugv02_power` requests a clean shutdown when the TX2 supply stays below **12.0 V** for 30 s. The host's `ugv02-oled` service then shows a 15 s countdown and runs `systemctl poweroff`. The LVD catches everything else: a hung TX2, the container not running, or the hub, amp and Kinect still drawing after the TX2 is off.
+**It's optional now that the pack has a Daly BMS.** The BMS protects each cell, but it cuts low: about 2.0–2.5 V per cell, 8–10 V for the pack. The LVD's job is narrower: after the TX2 has shut down, it stops the 5 V buck, hub, amp and Kinect from draining the pack all the way to the BMS cutoff. Build it if you don't want to rely on unplugging J1 after a low-battery shutdown.
+
+It's the **last pack-level** cut before the BMS. Software acts first: `ugv02_power` requests a clean shutdown when the TX2 supply stays below **12.0 V** for 30 s. The host's `ugv02-oled` service then shows a 15 s countdown and runs `systemctl poweroff`. The LVD catches everything else: a hung TX2, the container not running, or the hub, amp and Kinect still drawing after the TX2 is off.
 
 ## Parts (the ones you have, plus small parts)
 
 | Ref | Part | Job | Why this one |
 |---|---|---|---|
 | U1A | **MCP6002** (one half) | comparator with hysteresis | rail-to-rail in and out, 1.8–6 V supply, about 100 µA per amp. An op amp is fine as a slow comparator here. |
-| Q1 (**×2 in parallel**) | **FQU11P06TU** P-MOSFET (60 V, 0.185 Ω max at V_GS −10 V, V_GS ±25 V, 37.6 A pulsed, I-PAK) | the switch, in the **+** line | P-channel high-side keeps the battery − as one shared ground (INA219, TX2, USB to the ESP32). Use two in parallel: one alone runs too hot at peak current and is near its pulse rating at switch-on (see the numbers) |
+| Q1 (**×2 in parallel**) | **FQU11P06TU** P-MOSFET (60 V, 0.185 Ω max at V_GS −10 V, V_GS ±25 V, 37.6 A pulsed, I-PAK) | the switch, in the **+** line | P-channel high-side keeps one shared ground, the BMS P− (INA219, TX2, USB to the ESP32). Use two in parallel: one alone runs too hot at peak current and is near its pulse rating at switch-on (see the numbers) |
 | Q2 | **FQP30N06L** N-MOSFET (logic level, 60 V) | pulls Q1's gate down | turns fully on from the op amp's 5 V. Any small logic-level N-FET (even a 2N7000) would do |
 | (spare) | **IRF3708** N-MOSFET (30 V, about 12 mΩ, V_GS **±12 V** max) | alternative low-side switch, see the end | |
 | D1 | 5.1 V zener, 0.5 W (BZX55C5V1 or similar) | about 5 V supply **and** reference for U1 | cheap and on hand. It runs at only about 0.5 mA here (rated at 5 mA), so expect a 4.6–4.9 V rail that shifts slightly with battery voltage and temperature; the trimmer calibrates the cut point (see the numbers) |
@@ -77,7 +79,7 @@ With the parts above and V_ref = 2.50 V:
 
 The I-PAK's junction-to-air resistance is about 110 °C/W. Hot, inside the shell (about 40 °C), a single FET at 1.5 A dissipates about 0.6 W and reaches about 105 °C: survivable but marginal. At a sustained 2.8 A it would pass its 150 °C limit within tens of seconds.
 - **So use two FQU11P06 in parallel** (the default). Join the sources and drains, and give each gate its own 10 Ω resistor from the R9/R10 node. Each FET then carries half the current, a quarter of the heat: about 0.15 W each at 1.5 A and 0.5 W each at 2.8 A when hot. A small stick-on heatsink on each tab adds margin.
-- **Switch-on surge:** when Q1 turns on, the TX2's 1000–2200 µF buffer capacitor charges through the loop resistance: battery, wires, F1, the INA219 shunt, Q1 and the E-stop contact, about 0.3–0.4 Ω in all. The peak is about 35 A for well under a millisecond. That is the same surge as plugging the barrel junction in, which is why F1 must be a time-delay type. One FQU11P06 is rated 37.6 A pulsed, so a single part is near its limit. Two in parallel take about half each.
+- **Switch-on surge:** when Q1 turns on, the TX2's input capacitors (plus C1, if fitted) charge through the loop resistance: battery, wires, F1, the INA219 shunt, Q1 and the E-stop contact, about 0.3–0.4 Ω in all. The peak is about 35 A for well under a millisecond. That is the same surge as the BMS switching on, which is why F1 must be a time-delay type. One FQU11P06 is rated 37.6 A pulsed, so a single part is near its limit. Two in parallel take about half each.
 - **No soft start:** a gate-drain capacitor would slow the switch-on, but it also slows the switch-off through R10 to a fraction of a second, with Q1 half on and hot while it cuts. A proper soft start needs a separate fast turn-off path. It's not worth it here.
 - **Drop:** the INA219 sits after Q1, so it reads slightly below the battery: about 0.2–0.4 V at peak with two FETs (up to 0.75 V with one, hot). The software's 12.0 V shutdown therefore acts a little early under load, which is the safe direction. Keep the INA219 after U1 as drawn: moved before it, it would read the pack even while the TX2 runs on mains (19 V jack), and the "never triggers on mains" reasoning would no longer hold.
 - **Zener rail:** with D1 at about 0.5 mA, the rail sits around 4.6–4.9 V and rises about 0.1 V between the cut and restore points. Calibrate the cut point with the trimmer (below); expect the restore point to land nearer 13.0 V than 12.74 V. That's harmless: a charged LiFePO4 rests at 13.2–13.4 V. For a stiffer rail, drop R1 to 3.3 kΩ (about 2.5 mA, at the cost of more standby drain).
@@ -97,7 +99,7 @@ The I-PAK's junction-to-air resistance is about 110 °C/W. Hot, inside the shell
 ## Why not low-side with the IRF3708?
 
 An N-MOSFET in the **−** line is easier: its gate is driven straight from the op amp, with no P-FET and no gate divider. The IRF3708's 12 mΩ would waste only about 0.1 W at 2.8 A. But when it cuts, it **disconnects the TX2 side's ground** from the battery −. That has two consequences:
-- **Any other ground path bypasses the LVD.** The TX2 ground also reaches the rover's ground through the USB cable to the ESP32. If there is ever a ground wire between the two packs (`ugv02/extra.txt` lists one), current flows battery + → TX2 → USB ground → rover board → jumper → battery −, and the LVD no longer protects anything.
+- **Any other ground path bypasses the LVD** (the same rule as for the BMS, which also switches the − side: see `README.md`). The TX2 ground also reaches the rover's ground through the USB cable to the ESP32. If there is ever a ground wire between the two packs (`ugv02/extra.txt` lists one), current flows battery + → TX2 → USB ground → rover board → jumper → battery −, and the LVD no longer protects anything.
 - **The ground is no longer shared:** the INA219, TX2 and buck grounds would no longer equal the battery −.
 
 High-side switching (Q1, as above) avoids both. Use the IRF3708 low-side only if you are sure the TX2 side has no other ground path. Its V_GS limit is ±12 V, which is fine with the op amp's 5 V.

@@ -1,7 +1,7 @@
 """Low-battery clean shutdown for the TX2's own pack (no ROS imports, Python 3.6).
 
-The TX2 pack is a 4S LiFePO4 with no BMS. A hardware low-voltage cutoff
-(the LVD board, ~11.8 V) is the last line of defence, but it pulls the power
+The TX2 pack is a 4S LiFePO4 with an external Daly BMS. The hardware cuts
+(the optional LVD board at ~11.8 V, then the BMS per cell) pull the power
 like the E-stop. This module lets the software get there first: when the
 smoothed supply voltage stays below shutdown_v for delay_s, ugv02_power writes
 a shutdown request into /run/ugv02 (shared with the host). The host's

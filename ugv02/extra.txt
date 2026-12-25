@@ -19,7 +19,7 @@ Inline Fuse Holder + 5A Automotive Blade (or Glass) Fuse — Protects the main L
 
 Silicone Stranded Wire & Connectors:
 
-18 AWG Red & Black Silicone Wire (~2 meters each) — For LiFePO4 main power, buck converter feed, and the common ground jumper between the LiFePO4 negative rail and UGV02 driver board GND.
+18 AWG Red & Black Silicone Wire (~2 meters each) — For LiFePO4 main power, buck converter feed, and the optional ground jumper between the TX2-side ground (BMS P−, never the pack's own −) and UGV02 driver board GND (see ugv02/design/power/README.md).
 
 XT60 (or XT30) Male/Female Pigtail Pairs — Quick-disconnect plugs so you can remove the LiFePO4 battery pack for external charging without unscrewing terminals.
 

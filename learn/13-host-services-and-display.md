@@ -36,7 +36,7 @@ A rename within one filesystem is **atomic**: a reader sees either the old file 
 
 ## The other direction: asking the host to power off
 
-A container can't power off its host, and it shouldn't be able to. Yet the TX2 pack has no BMS, so when it runs low the TX2 must shut down cleanly before the hardware cutoff (the LVD board) pulls the power. The same shared folder solves it, this time carrying a **request** from the container to the host:
+A container can't power off its host, and it shouldn't be able to. Yet when the TX2 pack runs low, the TX2 must shut down cleanly before a hardware cutoff (the optional LVD board, or finally the pack's BMS) pulls the power. The same shared folder solves it, this time carrying a **request** from the container to the host:
 
 1. **The container asks.** `ugv02_power` smooths the supply voltage. When it stays below `shutdown_voltage` (12.0 V) for 30 s, the node writes `/run/ugv02/shutdown.json` (atomically, as above) and **rewrites it every second**.
 2. **The host acts.** `ugv02-oled` runs as root on the host. It sees a **fresh** request and counts down 15 s on the OLED (`LOW BATT 11.9V off in 12s`). Then it touches `/run/ugv02/poweroff` and runs `systemctl poweroff`.
@@ -45,7 +45,7 @@ A container can't power off its host, and it shouldn't be able to. Yet the TX2 p
 
 Two safety ideas show here:
 - **Least privilege:** the container only asks; the root service decides.
-- **Defence in depth:** software shutdown at 12.0 V, with the hardware LVD at 11.8 V behind it (see `ugv02/design/power/lvd.md`).
+- **Defence in depth:** software shutdown at 12.0 V, then the optional hardware LVD at 11.8 V, then the BMS guarding each cell (see `ugv02/design/power/README.md`).
 
 The host side only exists once you rerun `sudo ./ugv02/host/install_host_config.sh`: the service runs an installed copy from `/usr/local/lib/ugv02`, and the rover unit gets the new `ExecStop`. Until then the request file is written but nothing acts on it.
 

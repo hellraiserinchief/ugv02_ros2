@@ -273,7 +273,8 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | 40 × 40 × 10 mm 12 V fan (2-wire) | 1 | front intake behind the nose-cap grille, blows back over the carrier. Runs from the rover board's IO4 2-pin output (pin 2 battery +, pin 1 MOSFET-switched −); `ugv02_fan` sets its speed from the TX2 temperature |
 | Kinect v1 (Xbox 360), stripped | 1 | tilt motor and base removed; strapped to the bracket shelf with velcro through its slots |
 | 3.3 V and 1.8 V regulator boards (LDO or mini buck, ≥ 0.5 A each) | 1 + 1 | Kinect lite power: the stripped board needs 5 V (from the buck), 3.3 V and 1.8 V. They sit on the Kinect bracket shelf |
-| Low-voltage cutoff board, adjustable, ≥ 5 A | 1 | **needed: the pack has no BMS**; set to 11.6–12.0 V, after the fuse |
+| Daly 4S LiFePO4 BMS, 10 A, common port | 1 | **have it**; on the − line at the barrel junction (robot side), sensing the balance lead. See `../power/README.md` |
+| Low-voltage cutoff board, high-side, ≥ 5 A | 0–1 | optional with the BMS; set to about 11.8 V, after the fuse. DIY: `../power/lvd.md` |
 | INA219 breakout (0x40), stock 0.1 Ω shunt | 1 | in the battery + line after the 5 A slow-blow fuse; shares the TX2's J21 I²C and 3.3 V with the OLED (OLED 0x3C) |
 | 50 mm full-range drivers (4–8 Ω, 25 mm deep, 44.5 mm square hole pattern) | 2 | |
 | PAM8403 2 × 3 W amp board | 1 | **needed**: the 50 mm drivers are passive and the ReSpeaker jack is only a headphone/line output |
@@ -319,6 +320,7 @@ These runs are drawn in colour in `internals_iso.png` (`show_cables=true`; the w
 
 | From → to | Route |
 |---|---|
+| Barrel junction − → **BMS** B− (BMS P− = TX2-side ground) | Short, both in the left-rear corner |
 | Battery → fuse → **INA219 shunt** → **E-stop (NC)** → TX2 DC jack | Up behind the battery at the rear, forward along the left wall outboard of the carrier, up to the E-stop block under the nose top, then back down to the jack at the front-left (90° plug) |
 | E-stop → **buck** (nose) | Straight down the nose, ahead of the TX2 board |
 | Buck 5 V → hub DC, amp, Kinect (+ its 3.3 V / 1.8 V regulators) | Short runs in the nose and right floor |
@@ -364,22 +366,23 @@ These are estimates where no official drawing was found. Each one is a single pa
 
 ## Battery and charging
 
-The pack is a ProRange 12.8 V 6000 mAh **4S LiFePO4 with no BMS** (the "protected" label on it is wrong). Three ~12 cm leads leave the top face at the middle of one short edge:
+The pack is a ProRange 12.8 V 6000 mAh **4S LiFePO4 with no BMS inside** (the "protected" label on it is wrong). An external Daly 4S BMS now protects it (below). Three ~12 cm leads leave the top face at the middle of one short edge:
 - a **female barrel socket**: robot power, and the charging lead;
 - the **5-pin JST-XH balance lead**;
 - the red main connector, which isn't used: insulate it and tuck it away.
 
-**Mounting:** fit the pack with its lead edge toward the **rear**. The leads run under the TX2 board's rear edge to a parking spot on the floor in the **left-rear corner** (x ≈ −98, y ≈ 55–72), between the corner chamfer and the TX2's rear-left tower. There the barrel junction (battery socket ↔ robot power harness) and the balance plug stand upright, held by a zip tie through the floor slot.
+**Mounting:** fit the pack with its lead edge toward the **rear**. The leads run under the TX2 board's rear edge to a parking spot on the floor in the **left-rear corner** (x ≈ −98, y ≈ 55–72), between the corner chamfer and the TX2's rear-left tower. There the barrel junction (battery socket ↔ robot power harness) and the balance plug stand upright, held by a zip tie through the floor slot. The BMS board sits beside them, on the robot side of the junction: the junction's − wire goes to its B−, and the balance plug goes to its sense adapter. Check its footprint against the corner before fixing it down (velcro or a zip tie).
 
 **Charging (iMax B6 mini):**
 1. Lift off `panel_lower_l`, the charge door: pull its top edge off its two magnet pairs and tilt it off the floor hooks, no tools.
-2. Unplug the barrel junction, which also powers the robot off, and connect the battery's barrel lead and balance lead to the B6 mini. A barrel-to-banana/XT60 adapter for the charger leads helps.
+2. Unplug the balance lead from the BMS adapter (this powers the TX2 side off), **then** the barrel junction. Connect the battery's barrel lead and balance lead to the B6 mini; the BMS is out of the circuit while charging. Afterwards, plug the junction in first, then the balance lead. A barrel-to-banana/XT60 adapter for the charger leads helps.
 3. Charge in **LiFe mode, 4S, balance charge** (3.6 V per cell, 14.4 V) at **2–3 A** (6 A is the pack's 1C maximum). The battery never moves.
 
-**No BMS means nothing protects the cells from over-discharge.**
-- **Hardware:** fit an adjustable **low-voltage cutoff (LVD) board** after the fuse, set to **11.6–12.0 V** (2.9–3.0 V per cell). It also cuts the hub, buck and amp, which software can't.
-- **Software:** the power node warns below 12.4 V and, below 12.0 V for 30 s, has the host power the TX2 off cleanly (15 s countdown on the OLED), before the LVD trips. A DIY LVD from on-hand parts is in `../power/lvd.md`.
-- **Balance:** the INA219 sees only the pack total, so the B6 mini's balance charge is what keeps the cells even. Balance-charge every time.
+**Protection, from first to last:**
+- **Software:** the power node warns below 12.4 V and, below 12.0 V for 30 s, has the host power the TX2 off cleanly (15 s countdown on the OLED).
+- **LVD (optional):** a high-side cutoff board at about 11.8 V after the fuse also cuts the hub, buck and amp, which software can't. A DIY one from on-hand parts is in `../power/lvd.md`. Without it, unplug the balance lead from the BMS (then the barrel junction) after a low-battery shutdown.
+- **BMS:** the Daly 4S cuts per cell (about 2.0–2.5 V; check its label), plus overcharge and short-circuit protection. Wiring rules and the ground rule (everything on P−) are in `../power/README.md`.
+- **Balance:** the BMS only balances weakly near full charge, so the B6 mini's balance charge is what keeps the cells even. Balance-charge every time.
 
 ## Power: fuse and INA219
 
