@@ -25,7 +25,7 @@ docker exec -it ugv02_ros2 bash            # second shell into the running conta
 docker stop ugv02_ros2                     # clean stop (sends SIGINT, like Ctrl-C)
 ```
 
-On every start `run_rover.sh` builds `ugv02_bringup` from `src/` (about 10 s), then runs the given command, or a shell if none. `rover.launch.py` starts the ESP32 driver, the RPLidar (`/scan`, frame `laser_frame`) and the TX2 power/thermal monitor. Its arguments are:
+On every start `run_rover.sh` builds the custom packages from `src/` (about 20 s), then runs the given command, or a shell if none. `rover.launch.py` starts the ESP32 driver, the RPLidar (`/scan`, frame `laser_frame`), the TX2 power/thermal monitor, the ReSpeaker audio node and the OLED status feed. Its arguments are:
 - `sim:=true`: simulated ESP32. The lidar is then off unless `lidar:=true`.
 - `port:=` / `lidar_port:=`: the serial ports. They default to `/dev/ugv_esp32` and `/dev/rplidar`.
 - `lidar:=false`: don't start the lidar.
@@ -42,7 +42,7 @@ sudo ./ugv02/host/install_host_config.sh
 ls -l /dev/ugv_esp32 /dev/rplidar          # symlinks appear once the devices are plugged in
 ```
 
-It installs three things:
+It installs four things:
 - **`99-ugv02-devices.rules`** into `/etc/udev/rules.d/`:
   - It gives the devices stable names: `/dev/ugv_esp32` for the UGV02 board's ESP32 (CH343, `1a86:55d3`, serial `5C37181948`, usually `ttyACM0`) and `/dev/rplidar` for the RPLidar A1 (CP2102, `10c4:ea60`, serial `0001`, usually `ttyUSB0`).
   - It tells ModemManager to leave both ports alone. Otherwise it probes the ESP32 as a modem for a few seconds after every plug-in.
@@ -51,8 +51,9 @@ It installs three things:
   - The rules match by serial number. If you replace the ESP32 board or the lidar, update the serial in the rule. `udevadm info -a -n /dev/ttyACM0 | grep serial` shows it.
 - **`docker-wait-for-ssd.conf`** into `/etc/systemd/system/docker.service.d/`. Docker's storage is on the SSD, and without this Docker can start before the SSD is mounted. All images then seem to be missing until Docker is restarted.
 - **`ugv02-oled.service`** into `/etc/systemd/system/`, with a copy of `src/ugv02_display/ugv02_display/` in `/usr/local/lib/ugv02`. It runs the TX2 status OLED (SH1106 at 0x3C on J21, `/dev/i2c-1`) from boot to shutdown: boot checklist, IP and Wi-Fi, both batteries, temperatures, the last ROS warning, and alerts. ROS data comes from `/run/ugv02/status.json`, which the `ugv02_status` node writes; `run_rover.sh` mounts that folder. Rerun the script after changing the display code. Details and the display self-test: [`src/ugv02_display/README.md`](src/ugv02_display/README.md).
+- **`ugv02-rover.service`** into `/etc/systemd/system/`, enabled but not started by the script. At every boot it waits for `wlan0` to get an address, then runs `run_rover.sh ros2 launch ugv02_bringup rover.launch.py`, and starts it again 30 s after the container exits with an error, e.g. a failed build. A single node dying inside the launch doesn't end the container, so that isn't restarted. Stop it (`sudo systemctl stop ugv02-rover`) before running `run_rover.sh` by hand, because both use the container name `ugv02_ros2`. Its log: `journalctl -u ugv02-rover -f`.
 
-To undo: `sudo systemctl disable --now ugv02-oled`, then `sudo rm -r /etc/udev/rules.d/99-ugv02-devices.rules /usr/local/sbin/ugv02-lidar-motor /etc/systemd/system/docker.service.d/wait-for-ssd.conf /etc/systemd/system/ugv02-oled.service /usr/local/lib/ugv02`, then `sudo udevadm control --reload-rules && sudo systemctl daemon-reload`.
+To undo: `sudo systemctl disable --now ugv02-oled ugv02-rover`, then `sudo rm -r /etc/systemd/system/ugv02-rover.service /etc/udev/rules.d/99-ugv02-devices.rules /usr/local/sbin/ugv02-lidar-motor /etc/systemd/system/docker.service.d/wait-for-ssd.conf /etc/systemd/system/ugv02-oled.service /usr/local/lib/ugv02`, then `sudo udevadm control --reload-rules && sudo systemctl daemon-reload`.
 
 USB ports on the TX2 dev kit:
 - The UGV02 board has two USB ports. Only one of them goes to the ESP32: the other showed nothing on the TX2.

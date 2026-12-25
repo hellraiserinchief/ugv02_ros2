@@ -44,6 +44,8 @@ docker exec -it ugv02_ros2 bash      # second shell
 docker stop ugv02_ros2               # sends SIGINT: ros2 launch as PID 1 ignores SIGTERM
 ```
 
+At boot, `ugv02-rover.service` (`ugv02/host/`, installed by `install_host_config.sh`) runs `run_rover.sh ros2 launch ugv02_bringup rover.launch.py` once `wlan0` has an address. Run `sudo systemctl stop ugv02-rover` before starting the container by hand: both use the name `ugv02_ros2`.
+
 `run_rover.sh` passes the DDS env with `-e` (domain fixed at 42), and `/root/.bashrc` sets it for interactive shells. To rebuild only the custom packages inside a running container:
 ```bash
 cd /ros2_ws

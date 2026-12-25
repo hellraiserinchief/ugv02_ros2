@@ -20,7 +20,8 @@ cd /mnt/ssd/ugv02_ros2
 # 2. Build the image (hours on the TX2; only needed when the Dockerfile changes)
 docker build -t ugv02_humble:v1.0 ugv02/
 
-# 3. Host config: device names, ModemManager ignore, Docker waits for the SSD
+# 3. Host config: device names, ModemManager ignore, Docker waits for the SSD,
+#    status OLED service, rover container at boot
 sudo ./ugv02/host/install_host_config.sh
 ```
 
@@ -42,12 +43,25 @@ The TX2 dev kit has one USB-A port, so the lidar and the ReSpeaker take turns un
 
 ## Bring up
 
+**At boot (default):** once the host config is installed, `ugv02-rover.service` starts the rover by itself. It waits for `wlan0` to get an address, then runs the command below. The OLED's checklist shows Rover and ROS ✓ when it's up.
+
+```bash
+systemctl status ugv02-rover          # running?
+journalctl -u ugv02-rover -f          # the launch output
+docker exec -it ugv02_ros2 bash       # a shell in it
+sudo systemctl restart ugv02-rover    # e.g. after changing code or config
+```
+
+If the container exits with an error (e.g. a failed build), the service starts it again after 30 s. A single node dying inside the launch doesn't end the container, so check `journalctl -u ugv02-rover` or the OLED's ROS screen. `sudo systemctl disable ugv02-rover` stops it starting at boot.
+
+**By hand:** stop the service first (`sudo systemctl stop ugv02-rover`): both use the container name `ugv02_ros2`, so a second one can't start.
+
 ```bash
 cd /mnt/ssd/ugv02_ros2
 ./ugv02/run_rover.sh ros2 launch ugv02_bringup rover.launch.py
 ```
 
-- **Start-up:** this builds `ugv02_bringup` (about 10 s), then starts the ESP32 driver, the RPLidar and the TX2 power/thermal monitor.
+- **Start-up:** this builds the custom packages (about 20 s), then starts the ESP32 driver, the RPLidar, the TX2 power/thermal monitor, the audio node and the OLED status feed.
 - **Ready when** you see `connected to /dev/ugv_esp32` and `current scan mode: Express`.
 
 | Variant | Command (after `./ugv02/run_rover.sh`) |
@@ -85,11 +99,15 @@ The driver stops the wheels about 1 s after `/cmd_vel` goes quiet (`cmd_timeout`
 
 ## Shut down
 
-Press Ctrl-C in the launch terminal, or from any shell:
+If the service started it, use `sudo systemctl stop ugv02-rover`. A plain `docker stop` also stops it, but if the launch exits with an error code the service treats that as a crash and starts it again 30 s later.
+
+If you started it by hand, press Ctrl-C in the launch terminal, or from any shell:
 
 ```bash
 docker stop ugv02_ros2              # ~1 s, clean (the driver sends a final stop)
 ```
+
+Shutting down the TX2 (`sudo poweroff`) stops the service cleanly too.
 
 ## Troubleshooting
 

@@ -1,0 +1,43 @@
+# Starts the rover container at boot: ./ugv02/run_rover.sh with the full
+# rover launch (driver, lidar, power, audio, OLED status feed).
+# Installed by install_host_config.sh.
+#
+#   sudo systemctl stop ugv02-rover        before running ./ugv02/run_rover.sh by hand
+#   sudo systemctl start ugv02-rover       (the container name ugv02_ros2 is shared)
+#   sudo systemctl disable ugv02-rover     to stop starting it at boot
+#   journalctl -u ugv02-rover -f           its log (the launch output)
+#   docker exec -it ugv02_ros2 bash        a shell in the running container
+[Unit]
+Description=UGV02 rover ROS container
+Requires=docker.service
+After=docker.service ugv02-oled.service
+RequiresMountsFor=/mnt/ssd/ugv02_ros2
+# Keep retrying, e.g. while Wi-Fi is down at boot.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+# CycloneDDS binds wlan0 (ugv02/cyclonedds.xml) and fails without an address.
+# network-online.target doesn't wait on this TX2, so wait here, up to 90 s.
+ExecStartPre=/bin/sh -c 'for i in $(seq 90); do ip -4 addr show wlan0 | grep -q inet && exit 0; sleep 1; done; echo "wlan0 has no IPv4 address" >&2; exit 1'
+# Clear a container left over from a crash or started by hand (run_rover.sh
+# uses --rm, so normally none): stop it cleanly first, so the driver still
+# sends its final stop.
+ExecStartPre=-/usr/bin/docker stop -t 20 ugv02_ros2
+ExecStartPre=-/usr/bin/docker rm -f ugv02_ros2
+ExecStart=/mnt/ssd/ugv02_ros2/ugv02/run_rover.sh ros2 launch ugv02_bringup rover.launch.py
+# docker stop sends SIGINT (run_rover.sh sets --stop-signal), so the driver
+# sends its motor stop and the lidar motor is stopped.
+ExecStop=/usr/bin/docker stop -t 20 ugv02_ros2
+TimeoutStartSec=180
+TimeoutStopSec=30
+# Exit codes of a stopped container (SIGINT, SIGKILL, SIGTERM): a normal stop,
+# not a failure, so the unit shows inactive rather than failed.
+SuccessExitStatus=130 137 143
+# Restarts when the container exits with an error (e.g. the build failed).
+# A single node dying inside the launch doesn't end the container.
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

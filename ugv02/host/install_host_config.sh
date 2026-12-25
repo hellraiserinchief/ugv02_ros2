@@ -5,6 +5,8 @@
 #     gpsd ignore, lidar motor stopped on plug-in (ugv02-lidar-motor)
 #   * docker.service drop-in: wait for the /mnt/ssd mount before starting
 #   * ugv02-oled.service: the TX2 status OLED (boot checklist, IP, power, alerts)
+#   * ugv02-rover.service: starts the rover container at boot (enabled, not
+#     started now; sudo systemctl start ugv02-rover to start it straight away)
 #
 #   sudo ./ugv02/host/install_host_config.sh
 set -euo pipefail
@@ -42,6 +44,13 @@ systemctl daemon-reload
 systemctl enable ugv02-oled.service
 systemctl restart ugv02-oled.service
 echo "ugv02-oled installed and (re)started: journalctl -u ugv02-oled to see its log"
+
+# Rover container at boot. Enabled only: starting it here would clash with a
+# container you started by hand (both are named ugv02_ros2).
+install -m 0644 "$HERE/ugv02-rover.service" /etc/systemd/system/ugv02-rover.service
+systemctl daemon-reload
+systemctl enable ugv02-rover.service
+echo "ugv02-rover installed: starts at the next boot (sudo systemctl start ugv02-rover to start now)"
 
 sleep 1
 ls -l /dev/ugv_esp32 /dev/rplidar 2>/dev/null || echo "note: plug in the ESP32 / lidar to see the symlinks"
