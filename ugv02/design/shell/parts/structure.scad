@@ -23,10 +23,15 @@ hat_floor_t = 3;  hat_boss_h = 7;
 well_floor = [sh_top_z, sh_top_z + hat_floor_t];   // the hat's floor, resting on the lid
 lidar_mount_z = well_floor[1] + hat_boss_h;         // 136
 well_rim_z = lidar_mount_z - 1;                     // turret walls stop just under the lidar base
-estop_c  = [-98, -16, 97];              // E-stop plate face (head points −X); offset right to leave the TX2 USB3 plug clear
+// E-stop on top of the nose, head up: slap it from the front, either side or above. It
+// goes through the left nose cap's top flat into a shelf on the front former (left half),
+// so a slap loads the frame, not the cap. Body (32 square, 30 deep) hangs ahead of the
+// former, above the TX2's front edge and left of the camera.
+estop_c  = [85, 34, sh_top_z];          // centre of the cap's outer face (head points +Z); Y clear of the cap's top screw tab (Y 3…17)
+estop_shelf_t = 3;
 mast_x   = [-95.6, -89];                 // mast legs X span (just behind the TX2 rear edge)
 beam_x   = [-98, -93];                    // top beam X span
-beam_top = sh_top_z - (skin + fit) - 8 - 0.5;   // under the rear former band; behind the E-stop body (x ≥ −92). Ties the legs, carries the E-stop
+beam_top = sh_top_z - (skin + fit) - 8 - 0.5;   // under the rear former band; ties the legs
 beam_h   = 6;
 mast_y   = 38;
 tower_d  = 10;
@@ -280,7 +285,7 @@ module front_frame() {
 }
 
 // ================================================================ rear tower
-// The rear tower: foot, lidar mast legs, top beam and E-stop plate, plus four pads
+// The rear tower: foot, lidar mast legs and top beam, plus four pads
 // that the separate I/O plate (flush with the shell's rear wall) screws to. A new
 // port only means reprinting the flat I/O plate.
 rt_x0 = sh_tail_x;                 // I/O plate outer face
@@ -361,26 +366,8 @@ module rear_tower() {
                     translate([mast_x[0], 0, bulk_z[1] + 22]) cube([0.01, 3, 1]);
                     translate([mast_x[0], 0, bulk_z[1] - 1]) cube([0.01, 3, 1]);
                 }
-            // E-stop plate hanging under the beam, face at estop_c.x
-            translate([estop_c[0], estop_c[1] - 20, estop_c[2] - 20]) cube([3.5, 40, beam_z[0] + 2 - (estop_c[2] - 20)]);
-            // side gussets: plate ↔ beam, sloped 45° so they print without support
-            for (s = [-1, 1]) translate([0, estop_c[1] + s * 20 - (s > 0 ? 3 : 0), 0]) hull() {
-                translate([estop_c[0], 0, estop_c[2] - 20]) cube([3.5, 3, beam_z[0] + 2 - (estop_c[2] - 20)]);
-                translate([beam_x[0], 0, beam_z[0] - 6]) cube([beam_x[1] - beam_x[0], 3, 6 + 2]);
-            }
-            // 45° struts from the plate's lower corners out to the legs
-            for (s = [-1, 1]) hull() {
-                yc = estop_c[1] + s * 20; yl = s * (mast_y - 4.5);
-                translate([estop_c[0], yc - 1.5, estop_c[2] - 20]) cube([3.5, 3, 3]);
-                translate([estop_c[0], yl - 1.5, estop_c[2] - 20 - abs(yl - yc)]) cube([mast_x[1] - estop_c[0], 3, 3]);
-            }
         }
         io_pad_nuts();
-        // E-stop hole with anti-rotation notch
-        translate([estop_c[0] - 1, estop_c[1], estop_c[2]]) rotate([0, 90, 0]) {
-            cylinder(d = estop_hole, h = 6);
-            translate([estop_hole / 2 - 1, -1.6, 0]) cube([3, 3.2, 6]);
-        }
         // foot screws to the floor
         for (s = [-1, 1], x = rt_screw_x) translate([x, s * 46, floor_top - 1]) {
             cylinder(d = m3_clear, h = 10);

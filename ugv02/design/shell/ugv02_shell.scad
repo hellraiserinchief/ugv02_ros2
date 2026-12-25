@@ -101,8 +101,8 @@ module vitamins() {
     translate(ex([0, -70, 50])) translate(amp_on_hub) pam8403();
     if (show_cables && explode == 0 && !check) cables_all();
     translate(ex([0, 0, 300])) rs_frame() respeaker();
+    translate(ex([60, 0, 250])) translate(estop_c) estop22();
     translate(ex([-140, 0, 30])) {
-        translate(estop_c) rotate([0, -90, 0]) estop22();
         for (it = io_items) translate([sh_tail_x, it[1], it[2]]) rotate([0, -90, 0]) {
             if (it[0] == "button") button16();
             // whips swivelled up and 15° outboard so they clear the lidar well's tail; tips stay below the scan plane

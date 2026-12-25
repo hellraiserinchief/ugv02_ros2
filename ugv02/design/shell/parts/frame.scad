@@ -117,6 +117,7 @@ module former_half(which, s) {   // which: "front" | "rear"; s: +1 left / −1 r
             for (j = longeron_joints(which)) if (sign(j[1]) == s) former_joint_pad(j);
             for (p = top_screws(which)) if (sign(p[1]) == s)
                 translate([seat_x0, p[1] - 4, sh_top_z - skin - fit - 10]) cube([p[0] + 2 - seat_x0, 8, 10]);   // top-plate screw boss, down to the seat end (stands on the bed when printed)
+            if (which == "front" && s == sign(estop_c[1])) estop_shelf();
         }
         translate([-RR, s > 0 ? -2 * RR : 0, -RR]) cube(2 * RR);   // only this half (front halves meet at Y = 0)
         // TPU seat groove round the L seat
@@ -126,6 +127,7 @@ module former_half(which, s) {   // which: "front" | "rear"; s: +1 left / −1 r
         for (j = longeron_joints(which)) if (sign(j[1]) == s) translate([j[0], j[1], j[2]]) rotate([0, 90, 0]) cylinder(d = m3_clear, h = 40, center = true);
         for (p = top_screws(which)) if (sign(p[1]) == s) translate([p[0], p[1], sh_top_z - 30]) cylinder(d = m3_tap, h = 30);
         for (b = cap_screw_pts(which)) if (sign(b[0][1]) == s) cap_screw_hole(b, m3_tap);
+        if (which == "front" && s == sign(estop_c[1])) estop_shelf_hole();
         former_keepouts(which, s);
     }
 }
@@ -289,8 +291,36 @@ module former_cap_tab(b, which) {
         translate([xs[0], b[0][1] - 7, b[0][2] - 7]) cube([xs[1] - xs[0], 14, 14]);
     }
 }
-module cap_tabs_keepout(which) {   // the former tabs grown by the fit gap
+module cap_tabs_keepout(which) {   // the former tabs (and the E-stop shelf) grown by the fit gap
     for (b = cap_screw_pts(which)) minkowski() { former_cap_tab(b, which); cube(2 * fit, center = true); }
+    if (which == "front") minkowski() { estop_shelf(); cube(2 * fit, center = true); }
+}
+// E-stop shelf: a plate right under the nose cap's top skin, cantilevered forward from the
+// front former (left half) with a gusset beside the switch body. The E-stop clamps cap
+// skin + shelf (≈ 5.7 mm). It's a vertical wall when the former prints (former face down).
+estop_shelf_z = sh_top_z - skin - fit;   // shelf top
+module estop_shelf() {
+    y0 = rib_t + fit + 0.5;   // clear of the nose caps' centre seam rib
+    yg = estop_c[1] - 16 - 1.5 - 3;   // gusset just inboard of the switch body
+    intersection() {
+        union() {
+            translate([prism_x[1] - former_t, y0, estop_shelf_z - estop_shelf_t]) cube([estop_c[0] + 18 - (prism_x[1] - former_t), estop_c[1] + 22 - y0, estop_shelf_t]);
+            hull() {
+                translate([prism_x[1] - former_t, yg, estop_shelf_z - 24]) cube([former_t, 3, 24]);
+                translate([prism_x[1] - former_t, yg, estop_shelf_z - estop_shelf_t]) cube([estop_c[0] + 10 - (prism_x[1] - former_t), 3, estop_shelf_t]);
+            }
+        }
+        shell_inset(skin + fit);
+    }
+}
+module estop_shelf_hole() translate([estop_c[0], estop_c[1], estop_shelf_z - estop_shelf_t - 1]) {
+    r = estop_hole / 2;
+    // teardrop toward +X (up while the former prints), tip clipped
+    intersection() {
+        linear_extrude(estop_shelf_t + 2) hull() { circle(r = r); polygon([[0, -r / sqrt(2)], [r * sqrt(2), 0], [0, r / sqrt(2)]]); }
+        translate([-RR, -RR, -1]) cube([RR + r + 2.5, 2 * RR, estop_shelf_t + 4]);
+    }
+    translate([-1.6, estop_hole / 2 - 1, 0]) cube([3.2, 3, estop_shelf_t + 2]);   // anti-rotation notch (+Y)
 }
 module cap_tabs_clearance(which) stair_up(cap_print_up(which)) cap_tabs_keepout(which);   // the cap's own ribs keep clear of the tabs
 // "up" while a cap prints: the nose caps print upside down, the tail caps upright

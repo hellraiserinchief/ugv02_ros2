@@ -151,11 +151,11 @@ module shoulder_vents(s) {   // slots through the upper shoulder above the TX2 h
 module rake_exhaust() {      // "platypus" slots in the tail rake
     for (z = [86 : 7 : 114], y = [[14, 40], [-54, -44]]) translate([sh_tail_x - 5, y[0], z]) cube([30, y[1] - y[0], 3]);
 }
-module estop_opening() {
-    translate([sh_tail_x - 20, estop_c[1], estop_c[2]]) rotate([0, 90, 0]) cylinder(d = 46, h = estop_c[0] - 0.5 - (sh_tail_x - 20));
-    // The opening dips into the bulkhead window, which would leave a loose sliver of
-    // skin between them and the centre seam: clear that strip too
-    translate([sh_tail_x - 20, estop_c[1], bulk_z[1] - 1]) cube([estop_c[0] - 0.5 - (sh_tail_x - 20), -estop_c[1] + 1, estop_c[2] - 46 / 2 - bulk_z[1] + 8]);
+// E-stop bushing through the nose cap's top: Ø23.5, teardrop toward −X (up while the cap
+// prints face-down), tip clipped under the switch's Ø32 collar
+module estop_cap_hole() translate([estop_c[0], estop_c[1], estop_c[2] - skin - 1]) intersection() {
+    linear_extrude(skin + 2) hull() { circle(d = estop_hole + 1); polygon([[0, -(estop_hole + 1) / 2 / sqrt(2)], [-(estop_hole + 1) / 2 * sqrt(2), 0], [0, (estop_hole + 1) / 2 / sqrt(2)]]); }
+    translate([-15, -RR, -1]) cube([RR, 2 * RR, skin + 4]);
 }
 module bulkhead_window() {   // its top edge rises 50° inward from the outer skin: no flat ceiling on the upright tail cap
     zt = bulk_z[1] + fit;
@@ -198,7 +198,7 @@ module hex_keepouts(name) {
     for (s = [-1, 1]) at_speaker(s) translate([0, 0, -20]) cylinder(d = 64, h = 60);
     translate([tx2_lens[0], -90, tx2_top_z]) cube([120, 120, 80]);                   // camera window
     translate([fan_c[0], fan_c[1] - 26, fan_c[2] - 24]) cube([120, 52, 48]);          // fan grille
-    translate([sh_tail_x - 30, estop_c[1], estop_c[2]]) rotate([0, 90, 0]) cylinder(d = 60, h = 40);
+    translate([estop_c[0], estop_c[1], estop_c[2] - 20]) cylinder(d = 40, h = 40);
     translate([sh_tail_x - 10, -bulk_y - 8, -1]) cube([30, 2 * bulk_y + 16, bulk_z[1] + 8]);
     if (base == "front") translate([kinect_c[0] - kinect_dims[0] / 2 - 10, -RR / 2, kinect_c[2] - 10]) cube([RR, RR, kinect_dims[2] + 20]);
     translate([-RR, -RR, -RR]) cube([2 * RR, 2 * RR, RR + floor_top + lip_h + hex_border]);   // bottom edge / hooks
@@ -228,6 +228,8 @@ module panel(name, kinect = with_kinect) {   // the nose and tail caps
                 seam_features(name);
                 stair_up(up) translate([-RR, -RR, floor_top + lip_h + 0.5 - 2 * RR]) cube(2 * RR);
                 cap_tabs_clearance(which);
+                if (which == "front")   // the E-stop body hangs right under the seam rib
+                    stair_up(up) translate([estop_c[0] - 17, estop_c[1] - 17, estop_c[2] - 40]) cube([34, 34, 40 - skin - fit]);
                 if (which == "front")   // the fan bracket's plate sits right behind the seam
                     stair_up(up) translate([fan_c[0] + 3, fan_c[1] - 24, tx2_top_z]) cube([8, 48, fan_c[2] + 24 - tx2_top_z]);
             }
@@ -235,7 +237,8 @@ module panel(name, kinect = with_kinect) {   // the nose and tail caps
         lip_clearance();
         for (b = cap_screw_pts(which)) if (sign(b[0][1]) == (name[len(name) - 1] == "l" ? 1 : -1)) cap_screw_countersink(b);
         if (base == "front") { visor_prism(); camera_window(); camera_tunnel(); fan_grille(); if (kinect) kinect_slot(); else light_slot(); }
-        if (base == "rear")  { bulkhead_window(); estop_opening(); if (!hex_lighten) rake_exhaust(); }
+        if (name == (estop_c[1] > 0 ? "front_l" : "front_r")) estop_cap_hole();
+        if (base == "rear")  { bulkhead_window(); if (!hex_lighten) rake_exhaust(); }
         if (hex_lighten) panel_hex_cuts(name);
     }
 }
