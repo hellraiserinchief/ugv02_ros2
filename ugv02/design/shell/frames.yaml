@@ -58,12 +58,12 @@ frames:
 
   speaker_left_link:      # 50 mm driver cone centre; the axis points out of the left side
     parent: deck
-    xyz: [-0.010, 0.0943, 0.042]
-    rpy: [0.0, 0.0675, 1.5708]   # +Y outward, tilted 3.9° down with the lower side face
+    xyz: [-0.010, 0.0940, 0.0419]
+    rpy: [0.0, 0.0581, 1.5708]   # +Y outward, tilted 3.3° down with the lower side wall
   speaker_right_link:
     parent: deck
-    xyz: [-0.0455, -0.0943, 0.042]
-    rpy: [0.0, 0.0675, -1.5708]
+    xyz: [-0.0455, -0.0940, 0.0419]
+    rpy: [0.0, 0.0581, -1.5708]
 
   # imu_link: the ICM20948 is on the UGV02 driver board inside the chassis. It
   # isn't part of this design; take its pose from the Waveshare board.
