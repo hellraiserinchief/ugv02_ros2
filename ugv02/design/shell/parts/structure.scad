@@ -394,6 +394,9 @@ module battery_hoop() {   // at origin X; spans the battery in Y
             for (y = [y0 - 7, y1 + hoop_t]) translate([-hoop_w / 2, y, floor_top]) cube([hoop_w, 7, 3]);
         }
         for (y = [y0 - 3.75, y1 + hoop_t + 3.75]) translate([0, y, floor_top - 1]) cylinder(d = m3_clear, h = 10);
+        // the left speaker's back cup grazes the front hoop's left wall: notch it (both hoops, so they stay identical)
+        translate([-hoop_xs[1], 0, 0]) at_speaker(1) translate([0, 0, -3 - spk_depth - spk_cup_wall - 1])
+            cylinder(d = 48 + 2 * spk_cup_wall + 1, h = spk_depth + spk_cup_wall);
         // SSD bottom screws (M3 × 4) come up through the bridge from below
         for (h = [ssd_holes[0], ssd_holes[1]]) translate([0, h[1] + ssd_c[1], hoop_top - hoop_t - 1]) {
             cylinder(d = m3_clear, h = hoop_t + 2);
@@ -415,15 +418,19 @@ module speaker_plate_local() {
             cylinder(d = m3_clear, h = 20);
     }
 }
+// foot: from the bottom edge of the frame plate (local +Y points down) to the floor.
+// g grows it on every side (used as the back cup's clearance cut).
+module speaker_foot(s, g = 0) {
+    hull() {
+        at_speaker(s) translate([-28 - g, 25 - g, -3 - g]) cube([56 + 2 * g, 3 + 2 * g, 3 + 2 * g]);
+        translate([spk_x(s) - 20 - g, (s > 0 ? 62 : -78) - g, floor_top - g]) cube([40 + 2 * g, 16 + 2 * g, 3 + 2 * g]);
+    }
+}
 module speaker_pod(s) {
     difference() {
         union() {
             at_speaker(s) speaker_plate_local();
-            // foot: from the bottom edge of the frame plate (local +Y points down) to the floor
-            hull() {
-                at_speaker(s) translate([-28, 25, -3]) cube([56, 3, 3]);
-                translate([spk_x(s) - 20, s > 0 ? 62 : -78, floor_top]) cube([40, 16, 3]);
-            }
+            speaker_foot(s);
         }
         for (dx = [-14, 14]) translate([spk_x(s) + dx, s * 70, floor_top - 1]) {
             cylinder(d = m3_clear, h = 20);
@@ -447,7 +454,15 @@ module speaker_cup_local() {   // in the speaker frame: flange against the back 
         }
         translate([0, 0, -3 - depth]) cylinder(d = d_in, h = depth + 1);                         // cavity
         for (x = [-1, 1], y = [-1, 1]) translate([x * spk_hole_sq / 2, y * spk_hole_sq / 2, -20]) cylinder(d = m3_tap, h = 30);
-        translate([0, 22, -3 - depth / 2]) rotate([-90, 0, 0]) cylinder(d = 6, h = 10);         // speaker lead (exits downward)
+        // speaker lead: one hole each side (front-facing on the left pod is local +X, on the right
+        // pod local -X; downward is blocked by the pod foot, upward by the TX2 carrier). Hot-glue the spare.
+        for (sx = [-1, 1]) translate([sx * 22, 0, -3 - depth / 2]) rotate([0, sx * 90, 0]) cylinder(d = 6, h = 10);
+        // clear the pod's foot wedge (the flange's lower edge reaches down to the floor);
+        // same in both pods, so the left pod's foot is mapped back into the speaker frame
+        // (swept sideways so no slivers are left at the flange corners)
+        hull() for (dx = [-12, 12]) translate([dx, 0, 0])
+            rotate([90 + spk_ang, 0, 0]) translate([-spk_x(1), -(lower_facet_y(spk_z) - skin - 1.2 - 2), -spk_z])
+                speaker_foot(1, 0.4);
     }
 }
 

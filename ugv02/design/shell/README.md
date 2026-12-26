@@ -32,6 +32,7 @@ Other views are in `renders/`: `assembled_rear`, `assembled_side`, `assembled_to
 | `vitamins/` | Bought-in parts at real dimensions (see sources below), including the Kinect placeholder, and the cable runs |
 | `lib/body.scad` | Builds the chamfered box's planes from the profile, face and chamfer values in `params.scad` |
 | `frames.yaml` | Sensor poses for the URDF (`laser_frame`, `camera_link`, `kinect_link`, `respeaker_link`, speakers, `imu_link`). **A symlink** to `src/ugv02_bringup/urdf/frames.yaml`, which the robot's URDF is generated from at launch. Edit it in place; an editor that replaces the file must keep the link |
+| `assembly.md`, `assembly.scad` | Step-by-step assembly guide with fasteners and wiring per step; `assembly.scad` draws each step (`-D step=N`) into `renders/assembly/` |
 | `render.sh` | Exports every print-oriented STL to `stl/` (gitignored), checks bed fit, renders `renders/*.png` |
 | `slice.py` | Slices `stl/` into `gcodes/` (gitignored) with SuperSlicer, checking the profiles match |
 | `templates.scad`, `make_pdfs.py` | 1:1 paper templates (DXF/SVG, plus one numbered A4 PDF) of key slices for checking sizes |
@@ -57,6 +58,7 @@ openscad -D 'part="panel_lower_l"' ugv02_shell.scad          # one part, as it s
 ./render.sh                  # every STL into stl/, bed check (175 × 155 × 165; floor halves 195 × 175), PNG views into renders/
 ./render.sh panel_lower_l     # one part + its bed check
 ./render.sh views            # PNG views only
+./render.sh assembly         # assembly-step images for assembly.md (renders/assembly/)
 
 # one part with overrides, without editing params.scad
 openscad -D 'part="panel_lower_l"' -o stl/panel_lower_l.stl ugv02_shell.scad
@@ -227,7 +229,7 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | `io_plate` | 1 | flat, outer face down | none |
 | `battery_hoop` | 2 | on its side | none |
 | `speaker_pod_left/right` | 1 + 1 | as installed (foot on the bed, plate 5° off vertical) | none |
-| `speaker_cup` | 2 | closed end on the bed (flange at the top) | none (sealed back box: protects the cone and magnet, keeps loose screws off the magnet, improves bass) |
+| `speaker_cup` | 2 | closed end on the bed (flange at the top) | none (sealed back box: protects the cone and magnet, keeps loose screws off the magnet, improves bass). The flange's lower edge is chamfered to clear the pod's foot. The lead leaves through a side hole toward the front: local +X on the left pod, −X on the right. Hot-glue the spare hole and the wire's hole shut |
 | `respeaker_mount` | 1 | flat | none (3 mm ring) |
 | `respeaker_cover` | 1 | top on the bed | none (faceted grille cap over the bare ReSpeaker board) |
 | `light_bar` | 1 | flange on the bed; **clear or natural PETG** | none (diffuser; the LED strip sticks to the back of its flange); not needed with the Kinect |
@@ -255,14 +257,18 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | M3 × 10 countersunk | 16 | top plate (4), nose caps (4), tail caps (4), into the formers; I/O plate → rear tower pads (4, nuts in the pads) |
 | M3 × 20 | 4 | longerons → formers (along X, from the cap side, into a pilot in the longeron boss) |
 | M3 × 10 countersunk | 6 | floor / front frame → free-standing deck spacers (self-tap into the spacer) |
-| M3 × 12 | 4 | former feet → floor (nuts under the floor) |
+| M3 × 18 | 4 | former feet → floor (nuts under the floor; the foot is 11 mm tall) |
 | M3 × 8 + 20-series drop-in T-nuts | 6 | floor → rails (the rails have a 6.2 mm top slot) |
-| M3 × 12 | 4 | TX2 → towers (the PCB holes are Ø3.95). The fan-bracket corner uses M3 × 16 |
-| M3 × 10 | ~16 | floor splice (6), rear tower → floor (4), front frame → floor (2), hoops → floor (4) |
-| M3 × 8 | ~10 | hub ears → floor (4), pods → floor (4), Kinect bracket → front frame (2) |
+| M3 × 16 + nylon washer | 3 | TX2 → towers (the PCB holes are Ø3.95; the side nut is 10 mm below the board). The fan-bracket corner uses M3 × 20 |
+| M3 × 6 | 6 | floor splice strap (heads under the strap; longer ones poke up into the battery) |
+| M3 × 10 | 16 | rear tower → floor (4), hoops → floor (4), pods → floor (4), hub ears → floor (4, with washers: the ears are slots) |
+| M3 × 8 | 2 | front frame → floor |
+| M3 × 8 | 2 | Kinect bracket → front frame (only with the Kinect) |
+| M3 × 20 + 5 mm spacers | 4 | 40 mm fan → fan bracket (self-tap into the plate) |
+| M3 × 6 self-tap | 2 | buck converter → front frame |
 | M3 × 12 | 8 | speakers: frame → pod plate → back-cup flange (self-tap into the cup) |
-| M3 × 4 | 4 | SSD bottom holes, up through the hoop bridges |
-| M3 × 10 + nuts | 4 | lidar hat → lid (heads counterbored in the hat floor, nuts under the lid) |
+| M3 × 5 button head (ISO 7380) | 4 | SSD bottom holes, up through the hoop bridges (1.5 mm under the bridge: no socket heads). Or VHB tape |
+| M3 × 8 + washers + nyloc nuts | 4 | lidar hat → lid (heads counterbored in the hat floor, nuts under the lid; the front two sit over the TX2 heatsink, so not longer) |
 | M2.5 × 12 + nuts | 4 | RPLidar → hat (screws from below, fitted before the hat goes on the lid; nuts in the bosses) |
 | M2 × 20 + nut | 3 | ReSpeaker cover → board → mount ring → top plate, nut underneath |
 | M2 × 6 self-tap | 2 | amp |
@@ -297,22 +303,13 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 
 ## Assembly order
 
-1. Glue the magnets: N side out in the frame flanges, S side out in the panel bosses (check each pair attracts). Press the M3 nuts into their traps.
-2. Bolt the two floor halves to the rails with T-nuts, then join left and right with the **splice strap** underneath.
-   - **Deck spacers (free-standing):** screw a spacer under the floor at each of its 4 countersunk holes (X −81, Y ±45 and X 47, Y ±65) and under each front-frame half (X 96, Y ±10), M3 × 10 countersunk from above. They just stand on the deck plate, on spots with no hole or slot; nothing is screwed into the rover, so with the rail bolts out the whole body lifts off. Fit them before the battery and hub, which sit over some of them.
-   - Drop an M3 nut into each of the two pockets in the **front frame**'s tongue, slide the tongue into the floor rabbet (the floor's nut slots ride over the nuts) and bolt down through the floor.
-3. **Rover I/O relocation:**
-   - Unscrew the stock switch, charge port, OLED and antenna from the deck. Pass them up out of the chassis through the deck's display cut-out and the rear floor hole right behind it, into the bulkhead.
-   - Bolt the **rear tower** (4 × M3). Drop M3 nuts into the 4 pad pockets (top pads from above, bottom pads from the inboard side).
-   - Mount the switch, charge port, button, OLEDs and antennas on the **I/O plate** on the bench, then screw the plate to the pads (4 × M3 × 10 countersunk from outside).
-4. Run the under-floor cables (see below) **before** anything else goes on the floor. That includes the ESP32 USB through the driver-board access hole.
-5. Bolt the hub to the right floor with the amp on its lid. Put the **battery hoops** over the LiFePO4, then screw the SSD to the hoop bridges. Fit the buck, the **Kinect bracket** and the **speaker pods**.
-6. Fit the **TX2 carrier** on the towers (4 × M3 × 12; the front-right corner also clamps the **fan bracket**). Connect the 90° DC plug and the 90° USB plugs.
-7. Strap the Kinect onto its shelf (if fitted). Glue the **light bar** into the face slot of the nose caps and lay the LED strip in its channel.
-8. **Frame:** screw the four former halves to the floor, then the longerons to the formers. Press the TPU strips into the formers' seat grooves.
-   - **Lid unit** (on the bench): mount the lidar on the **hat** (4 × M2.5 from below), then bolt the hat onto the top plate (4 × M3, nuts underneath), plug the 7-pin cable in from below through the slot (left side with the head pointing forward, 18 mm forward of the tail-left standoff). Clamp the ReSpeaker (ring, board, cover) with its 3 M2 screws. Plug the USB and audio, leave service loops, then screw the lid down (4 countersunk M3).
-9. **Caps:** fit the tail halves (rest on the I/O plate, 2 M3 each) and the nose halves (2 M3 each). Then fit the **E-stop**: head down through the left nose cap's top and the shelf under it, collar tightened from below (reach in through the front former with the lid off), contact block clipped on, NC wired into the TX2 supply.
-10. **Panels:** upper panels onto their magnets, then lower panels (tongues into the floor lip, then swing onto the magnets).
+See **[assembly.md](assembly.md)**: 19 steps with an image each, the screw for every joint (size, head side, nut, how tight) and the wiring per step. The order is checked against the model: tool access to every screw and the insertion path of every bulky part. In short:
+- floor nuts and the splice strap on the bench, before the floor goes on the deck;
+- pods before the cups;
+- SSD onto the hoops on the bench;
+- rear formers before the TX2, the TX2 before the fan bracket and the front formers (the right one rolls in about its foot);
+- longerons, then the lid unit;
+- the E-stop last.
 
 ## Cable plan
 

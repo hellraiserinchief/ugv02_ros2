@@ -2,6 +2,7 @@
 # Export every printable part (print-oriented STL), check bed fit, render PNG views.
 #   ./render.sh            all parts + views
 #   ./render.sh views      views only
+#   ./render.sh assembly   assembly-step images (renders/assembly/, for assembly.md)
 #   ./render.sh panel_lower_l   one part
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -26,6 +27,24 @@ views() {
 }
 
 
+assembly() {   # one PNG per assembly step (assembly.scad, used by assembly.md)
+  mkdir -p renders/assembly
+  local n=1 tmp cam id
+  tmp=$(mktemp -d)
+  while :; do
+    "$OPENSCAD" -o "$tmp/s.echo" -D "step=$n" -D 'mode="none"' assembly.scad 2>/dev/null || break
+    grep -q "STEP=$n " "$tmp/s.echo" || break
+    id=$(sed -n 's/.*ID=\([a-z0-9_]*\).*/\1/p' "$tmp/s.echo")
+    cam=$(sed -n 's/.*CAM=\[\(.*\)\]".*/\1/p' "$tmp/s.echo" | tr -d ' ')
+    [ -n "$id" ] || break
+    echo ">> step $n $id"
+    "$OPENSCAD" -o "renders/assembly/$(printf %02d "$n")_$id.png" --imgsize=1200,800 --colorscheme=Tomorrow \
+      --autocenter --viewall --camera="$cam" -D "step=$n" assembly.scad 2>&1 | grep -iE "warning|error" || true
+    n=$((n + 1))
+  done
+  rm -rf "$tmp"
+}
+
 templates() {   # 1:1 paper templates (DXF + SVG) of key slices, see templates.scad
   mkdir -p templates
   local names
@@ -45,6 +64,7 @@ part() {
 
 case "${1:-all}" in
   views) views ;;
+  assembly) assembly ;;
   templates) templates ;;
   all)   rm -f stl/*.stl   # no stale parts left behind from removed designs
          for p in $PARTS; do part "$p"; done
