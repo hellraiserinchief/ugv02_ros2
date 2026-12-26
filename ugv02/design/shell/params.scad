@@ -45,9 +45,10 @@ deck_io = [ // [y, panel hole Ø, label]
 ];
 deck_oled_x = -76.13; deck_oled_holes_dy = 40;   // stock 0.91" OLED, 2 screws 40 apart
 
-// Side rails: 20 (Y) × 10 (Z) extrusion, top slot opening 6.2 (20-series) → M3 drop-in T-nuts
+// Side rails: 10 (Y) × 10 (Z) extrusion (measured; the DXF suggested 20 wide), M3 T-nuts (10-series).
+// rail_w / rail_slot only draw the rail vitamin and the template; no printed part uses them.
 rail_y = 101.5;        // rail centreline |Y|
-rail_w = 20;  rail_h = 10;  rail_len = 144;   // X −72..72
+rail_w = 10;  rail_h = 10;  rail_len = 144;   // X −72..72
 rail_slot = 6.2;
 rail_top = rail_h;     // z of rail top (rails sit on the deck plate plane)
 

@@ -54,15 +54,13 @@ module v_chassis() { color([0.2, 0.21, 0.23]) R() ugv02(); }
 module cables_matching(keys) for (c = cables, k = keys) if (contains(c[0], k)) color(c[1]) cable(c[3], c[2]);
 
 // ---------------------------------------------------------------- steps
-// [id, title, camera (translate x,y,z, rot x,y,z, dist), first group index on the rover, bench?]
-// group index: what is on the rover after that step (cumulative)
+// [id, title, camera (translate x,y,z, rot x,y,z, dist)]
 STEPS = [
-    ["bench_floor",   "Floor sub-assembly (bench)",                       [0, 0, 0, 55, 0, 30, 0]],
+    ["bench_floor",   "Floor sub-assembly (bench, upside down)",          [0, 0, 0, 55, 0, 30, 0]],
+    ["bench_mounts",  "Rear tower, pods, hub and amp onto the floor (bench)", [0, 0, 0, 55, 0, 35, 0]],
     ["deck_prep",     "Deck prep: rover I/O freed, raceway cables laid",  [0, 0, 0, 62, 0, 215, 0]],
-    ["floor_on",      "Floor onto the deck, rail bolts, tower nuts",      [0, 0, 0, 62, 0, 35, 0]],
-    ["rear_tower",    "Rear tower and I/O plate",                         [0, 0, 0, 62, 0, 215, 0]],
-    ["pods",          "Speaker pods (screws first, before the cups)",     [0, 0, 0, 55, 0, 60, 0]],
-    ["hub",           "USB hub and amp",                                  [0, 0, 0, 55, 0, 300, 0]],
+    ["floor_on",      "Floor assembly onto the deck, rail bolts",         [0, 0, 0, 62, 0, 35, 0]],
+    ["io_plate",      "I/O plate and the rover's I/O",                    [0, 0, 0, 62, 0, 215, 0]],
     ["bench_ssd",     "SSD onto the hoop bridges (bench)",                [0, 0, 0, 55, 0, 30, 0]],
     ["battery",       "Battery, hoops, BMS and charge leads",             [0, 0, 0, 62, 0, 35, 0]],
     ["speakers",      "Speakers and back cups",                           [0, 0, 0, 70, 0, 75, 0]],
@@ -82,38 +80,37 @@ CAM = STEPS[step - 1][2];
 // render.sh assembly reads the id and camera from this line, and stops at the first step without one
 if (step >= 1 && step <= len(STEPS)) echo(str("STEP=", step, " ID=", step_id(step), " CAM=", CAM));
 
-// what each on-rover step adds; d = lift direction for the new parts
-module rover_group(n) {
-    if (n == 3)  { g_floor(); }
-    if (n == 4)  { g_tower(); v_io(); }
-    if (n == 5)  { g_pods(); }
-    if (n == 6)  { v_hub(); }
-    if (n == 8)  { v_batt(); g_hoops(); v_ssd(); }
-    if (n == 9)  { g_cups(); v_spk(); }
-    if (n == 10) { v_buck(); }
-    if (n == 11) { for (s = [-1, 1]) R() former_half("rear", s); }
-    if (n == 12) { v_tx2(); }
-    if (n == 13) { g_fanbr(); v_fan(); }
-    if (n == 14) { for (s = [-1, 1]) R() former_half("front", s); }
-    if (n == 15) { g_longer(); }
-    if (n == 17) { g_lid(); v_lid(); }
-    if (n == 18) { v_estop(); }
-    if (n == 19) { g_panels(); }
+// what each on-rover step adds (bench steps and deck prep add nothing on the rover themselves)
+module rover_group(id) {
+    if (id == "floor_on")      { g_floor(); R() rear_tower(); g_pods(); v_hub(); }
+    if (id == "io_plate")      { R() io_plate(); v_io(); }
+    if (id == "battery")       { v_batt(); g_hoops(); v_ssd(); }
+    if (id == "speakers")      { g_cups(); v_spk(); }
+    if (id == "buck_power")    { v_buck(); }
+    if (id == "rear_formers")  { for (s = [-1, 1]) R() former_half("rear", s); }
+    if (id == "tx2")           { v_tx2(); }
+    if (id == "fan")           { g_fanbr(); v_fan(); }
+    if (id == "front_formers") { for (s = [-1, 1]) R() former_half("front", s); }
+    if (id == "longerons")     { g_longer(); }
+    if (id == "lid_on")        { g_lid(); v_lid(); }
+    if (id == "estop")         { v_estop(); }
+    if (id == "panels_later")  { g_panels(); }
 }
-function lift_dir(n) =
-    n == 9 ? [0, 0, 0] :          // speakers: drawn exploded along their own axes (speakers_exploded)
-    n == 4 ? [-40, 0, 0] :        // I/O plate side: the tower and plate come in from behind
-    n == 14 ? [0, 0, 40] : n == 13 ? [0, 0, 30] : n == 18 ? [0, 0, 50] : [0, 0, 60];
-module printed_or_vitamin(c) color(c) children();   // vitamins keep their own colours (inner color() wins)
+function lift_dir(id) =
+    id == "speakers" ? [0, 0, 0] :     // drawn exploded along each speaker's own axis (speakers_exploded)
+    id == "io_plate" ? [-40, 0, 0] :   // the plate comes on from behind
+    id == "floor_on" ? [0, 0, 40] :
+    id == "front_formers" ? [0, 0, 40] : id == "fan" ? [0, 0, 30] : id == "estop" ? [0, 0, 50] : [0, 0, 60];
 
-// everything on the rover after step n (cumulative), with the new step highlighted
+// everything on the rover after step n (cumulative), with step n highlighted
 module rover_upto(n, hi) {
     v_chassis();
-    for (k = [3 : n]) {
+    for (k = [1 : n]) {
+        id = step_id(k);
         new = (k == n) && hi;
-        translate(new && lift > 0 ? lift_dir(k) : [0, 0, 0])
+        translate(new && lift > 0 ? lift_dir(id) : [0, 0, 0])
             color(new ? C_NEW : C_OLD)
-                if (k == 9 && new && lift > 0) speakers_exploded(); else rover_group(k);
+                if (id == "speakers" && new && lift > 0) speakers_exploded(); else rover_group(id);
     }
 }
 module speakers_exploded() {   // speaker out, cup in, along each speaker's own axis
@@ -133,6 +130,10 @@ module bench_floor() {   // upside down, as it lies on the bench while the nuts 
         color("silver") for (p = floor_screw_points()) translate([p[0], p[1], floor_z0 - 8]) hex(5.5, 2.4);
     }
 }
+module bench_mounts() {   // the floor upright on blocks; parts that bolt into the under-floor nuts
+    color(C_OLD) g_floor();
+    translate([0, 0, 30]) color(C_NEW) { R() rear_tower(); g_pods(); v_hub(); }
+}
 module bench_ssd() {
     color(C_OLD) g_hoops();
     translate([0, 0, 25]) v_ssd();
@@ -147,6 +148,7 @@ module bench_lid() {
 // ---------------------------------------------------------------- main
 if (mode == "render") {
 if (step_id(step) == "bench_floor") bench_floor();
+else if (step_id(step) == "bench_mounts") bench_mounts();
 else if (step_id(step) == "bench_ssd") bench_ssd();
 else if (step_id(step) == "bench_lid") bench_lid();
 else if (step_id(step) == "deck_prep") {

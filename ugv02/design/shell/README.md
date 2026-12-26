@@ -33,6 +33,7 @@ Other views are in `renders/`: `assembled_rear`, `assembled_side`, `assembled_to
 | `lib/body.scad` | Builds the chamfered box's planes from the profile, face and chamfer values in `params.scad` |
 | `frames.yaml` | Sensor poses for the URDF (`laser_frame`, `camera_link`, `kinect_link`, `respeaker_link`, speakers, `imu_link`). **A symlink** to `src/ugv02_bringup/urdf/frames.yaml`, which the robot's URDF is generated from at launch. Edit it in place; an editor that replaces the file must keep the link |
 | `assembly.md`, `assembly.scad` | Step-by-step assembly guide with fasteners and wiring per step; `assembly.scad` draws each step (`-D step=N`) into `renders/assembly/` |
+| `open-question.md` | Open decisions and measurements: hub position, speaker screw heads vs the lower panels, fan vs camera adapter, rail slot spacing |
 | `render.sh` | Exports every print-oriented STL to `stl/` (gitignored), checks bed fit, renders `renders/*.png` |
 | `slice.py` | Slices `stl/` into `gcodes/` (gitignored) with SuperSlicer, checking the profiles match |
 | `templates.scad`, `make_pdfs.py` | 1:1 paper templates (DXF/SVG, plus one numbered A4 PDF) of key slices for checking sizes |
@@ -167,7 +168,7 @@ The nose caps still need supports touching the build plate only, for the undercu
 
 | Level (z) | What sits there |
 |---|---|
-| 0 | UGV02 deck plate. The 20 × 10 side rails sit at Y ±101.5, X ±72 |
+| 0 | UGV02 deck plate. The 10 × 10 side rails sit at Y ±101.5, X ±72 |
 | 0–10 | **Raceway**: the gap under the floor, used for cables. Pass-holes at the rear (X −108…−86.5, Y ±28: behind the battery, against the deck's display cut-out), nose-left (14 × 12), left (16 × 14) and right-rear (18 × 16), big enough to feed USB-A, barrel and JST plugs through |
 | 10–14 | **Floor**: four pieces (left/right × rear/front of X −12), bolted to the rail slots with M3 drop-in T-nuts and joined by straps underneath (one along Y = 0, one across each X −12 joint). Hex-lightened when `hex_lighten` is on. **Front frame** under the nose |
 | 10–14 | **Driver-board access hole** in the floor (X 33…70, Y ±30). It sits over the deck cut-out where the ESP32 board's two USB-C ports (ESP32 and LIDAR) face forward. Cables drop into the raceway here; lift the battery (2 hoops, 4 screws) to reach the board |
@@ -256,9 +257,9 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 | Ø10 × 2 mm N35+ disc magnets | 24 (+ spares) | 12 in the frame flanges (N out), 12 in the panel bosses (S out). With `panel_magnets = false`: 12, plus 12 Ø10 × 1 steel discs |
 | M3 × 10 countersunk | 16 | top plate (4), nose caps (4), tail caps (4), into the formers; I/O plate → rear tower pads (4, nuts in the pads) |
 | M3 × 20 | 4 | longerons → formers (along X, from the cap side, into a pilot in the longeron boss) |
-| M3 × 10 countersunk | 6 | floor / front frame → free-standing deck spacers (self-tap into the spacer) |
+| M3 × 6 countersunk | 6 | floor / front frame → free-standing deck spacers (self-tap into the spacer; tested on the build) |
 | M3 × 18 | 4 | former feet → floor (nuts under the floor; the foot is 11 mm tall) |
-| M3 × 8 + 20-series drop-in T-nuts | 6 | floor → rails (the rails have a 6.2 mm top slot) |
+| M4 × 10 + M4 T-nuts | 6 | floor → rails (10 × 10 rails; the printed floor holes take M4) |
 | M3 × 16 + nylon washer | 3 | TX2 → towers (the PCB holes are Ø3.95; the side nut is 10 mm below the board). The fan-bracket corner uses M3 × 20 |
 | M3 × 6 | 6 | floor splice strap (heads under the strap; longer ones poke up into the battery) |
 | M3 × 10 | 16 | rear tower → floor (4), hoops → floor (4), pods → floor (4), hub ears → floor (4, with washers: the ears are slots) |
@@ -303,8 +304,11 @@ Print at 0.2 mm layers, 3 perimeters (2.4 mm walls), 30–40 % gyroid infill and
 
 ## Assembly order
 
-See **[assembly.md](assembly.md)**: 19 steps with an image each, the screw for every joint (size, head side, nut, how tight) and the wiring per step. The order is checked against the model: tool access to every screw and the insertion path of every bulky part. In short:
-- floor nuts and the splice strap on the bench, before the floor goes on the deck;
+Open decisions and measurements: **[open-question.md](open-question.md)**.
+
+See **[assembly.md](assembly.md)**: 18 steps with an image each, the screw for every joint (size, head side, nut, how tight) and the wiring per step. The order is checked against the model: tool access to every screw and the insertion path of every bulky part. In short:
+- floor nuts and the splice strap on the bench, then the rear tower, pods and hub bolted to the floor on the bench (you can hold each nut), before the floor goes on the deck;
+- the I/O plate after the floor is on (the rover's switch and charge port stay wired to the rover);
 - pods before the cups;
 - SSD onto the hoops on the bench;
 - rear formers before the TX2, the TX2 before the fan bracket and the front formers (the right one rolls in about its foot);
@@ -351,7 +355,7 @@ These are estimates where no official drawing was found. Each one is a single pa
 | ReSpeaker hole diameter | `rs_holes` | M2 | |
 | 50 mm driver hole pattern and depth | `spk_hole_sq`, `spk_depth` | 44.5, 25 (measured) | pod, cup and grille |
 | Rover switch / charge / antenna hole sizes | `deck_io` | 12.2 / 8.2 / 6.6 | bulkhead cut-outs (taken from the DXF circles) |
-| 20 × 10 rail and its slot | `rail_*` | DXF | the DXF shows a 20 mm wide profile with a 6.2 mm top slot |
+| 10 × 10 rail and its slot | `rail_*` | measured (10 × 10) | the DXF suggested a 20 mm wide profile; the real rails are 10 × 10. Slot width and the exact slot centreline (Y ±101.5 assumed) still to measure |
 
 **Sources:**
 - Deck holes, rails and overall dimensions: `UGV02 DXF.dxf` and the PDF, extracted with `tools/dxf_holes.py`.
